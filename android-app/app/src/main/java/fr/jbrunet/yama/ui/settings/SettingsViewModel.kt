@@ -43,6 +43,8 @@ class SettingsViewModel(
     private val arome: AromePiSource,
     private val onThemeChanged: () -> Unit = {},
     private val onAlertsChanged: () -> Unit = {},
+    private val onAlertInvalidated: (String) -> Unit = {},
+    private val onTestNotification: () -> Boolean = { false },
 ) : ViewModel() {
 
     private val _aromeStatus = MutableStateFlow<UiText?>(null)
@@ -120,10 +122,21 @@ class SettingsViewModel(
     fun chooseCurrentLocation() = viewModelScope.launch { store.selectCurrentLocation() }
     fun remove(place: Place) = viewModelScope.launch { store.removePlace(place) }
     fun saveAlert(rule: WeatherAlertRule) = viewModelScope.launch {
+        // Edited/disabled/re-enabled rule: drop the displayed notification and the
+        // de-duplication state so the new rule can fire on its own terms.
+        onAlertInvalidated(rule.id)
         store.saveAlert(rule)
         if (rule.enabled) refreshAlerts()
     }
-    fun removeAlert(id: String) { viewModelScope.launch { store.removeAlert(id) } }
+    fun removeAlert(id: String) {
+        onAlertInvalidated(id)
+        viewModelScope.launch { store.removeAlert(id) }
+    }
+    fun setQuietHours(value: fr.jbrunet.yama.domain.QuietHours) = viewModelScope.launch {
+        store.setQuietHours(value)
+        refreshAlerts()
+    }
+    fun testNotification(): Boolean = onTestNotification()
     fun refreshAlerts() = onAlertsChanged()
     fun setTheme(value: ThemeMode) = viewModelScope.launch {
         store.setTheme(value)
@@ -155,6 +168,11 @@ class SettingsViewModel(
                     app.settings, app.placeRepository, app.updates, app.location, app.aromePi,
                     onThemeChanged = { fr.jbrunet.yama.widget.Widgets.refreshNow(app) },
                     onAlertsChanged = { fr.jbrunet.yama.widget.Widgets.refreshNow(app, replace = false) },
+                    onAlertInvalidated = { id ->
+                        fr.jbrunet.yama.work.Notifications.cancelWeather(app, id)
+                        app.weatherAlerts.clearRule(id)
+                    },
+                    onTestNotification = { fr.jbrunet.yama.work.Notifications.test(app) },
                 )
             }
         }

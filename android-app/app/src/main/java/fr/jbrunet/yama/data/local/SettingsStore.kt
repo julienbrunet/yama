@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fr.jbrunet.yama.data.remote.Network
 import fr.jbrunet.yama.domain.Place
+import fr.jbrunet.yama.domain.QuietHours
 import fr.jbrunet.yama.domain.WeatherAlertRule
 import fr.jbrunet.yama.ui.theme.ThemeMode
 import fr.jbrunet.yama.ui.theme.ThemeStyle
@@ -25,6 +26,8 @@ data class Settings(
     /** Places saved by the user. */
     val savedPlaces: List<Place> = emptyList(),
     val weatherAlerts: List<WeatherAlertRule> = emptyList(),
+    /** Quiet hours for weather alert notifications (22:00-07:00 by default). */
+    val quietHours: QuietHours = QuietHours(),
     val autoUpdate: Boolean = true,
     /** Météo-France API key (AROME-PI); empty = Open-Meteo only. */
     val aromeApiKey: String = "",
@@ -47,6 +50,7 @@ class SettingsStore(private val context: Context) {
         val useLocation = booleanPreferencesKey("use_location")
         val rainAlerts = booleanPreferencesKey("rain_alerts")
         val weatherAlerts = stringPreferencesKey("weather_alerts")
+        val quietHours = stringPreferencesKey("quiet_hours")
         val autoUpdate = booleanPreferencesKey("auto_update")
         val aromeApiKey = stringPreferencesKey("arome_api_key")
         val theme = stringPreferencesKey("theme")
@@ -59,6 +63,7 @@ class SettingsStore(private val context: Context) {
             place = p[Keys.place]?.let { decode { Network.json.decodeFromString(Place.serializer(), it) } } ?: Place.DEFAULT,
             savedPlaces = p[Keys.savedPlaces]?.let { decode { Network.json.decodeFromString(placeList, it) } }.orEmpty(),
             weatherAlerts = readAlerts(p),
+            quietHours = p[Keys.quietHours]?.let { decode { Network.json.decodeFromString(QuietHours.serializer(), it) } } ?: QuietHours(),
             autoUpdate = p[Keys.autoUpdate] ?: true,
             aromeApiKey = secrets[Keys.aromeApiKey] ?: "",
             theme = p[Keys.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
@@ -106,6 +111,10 @@ class SettingsStore(private val context: Context) {
             p[Keys.place]?.let { decode { Network.json.decodeFromString(Place.serializer(), it) } } ?: Place.DEFAULT
         } else null
         return listOf(WeatherAlertRule.LegacyRain.copy(place = place))
+    }
+
+    suspend fun setQuietHours(value: QuietHours) = context.dataStore.edit {
+        it[Keys.quietHours] = Network.json.encodeToString(QuietHours.serializer(), value)
     }
 
     suspend fun setAromeApiKey(value: String) {

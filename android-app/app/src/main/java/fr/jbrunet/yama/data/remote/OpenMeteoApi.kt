@@ -63,18 +63,18 @@ interface OpenMeteoApi {
 
 @Serializable
 data class AlertForecastDto(
-    val timezone: String,
-    val hourly: AlertSeriesDto,
+    val timezone: String = "GMT",
+    val hourly: AlertSeriesDto = AlertSeriesDto(),
     @SerialName("minutely_15") val minutely: AlertSeriesDto? = null,
 )
 
 @Serializable
 data class AlertSeriesDto(
-    val time: List<Long>,
-    val rain: List<Double?>,
-    val showers: List<Double?>,
-    @SerialName("wind_gusts_10m") val gusts: List<Double?>,
-    @SerialName("temperature_2m") val temperature: List<Double?>,
+    val time: List<Long> = emptyList(),
+    val rain: List<Double?> = emptyList(),
+    val showers: List<Double?> = emptyList(),
+    @SerialName("wind_gusts_10m") val gusts: List<Double?> = emptyList(),
+    @SerialName("temperature_2m") val temperature: List<Double?> = emptyList(),
 )
 
 /** Open-Meteo geocoding API (city search). */

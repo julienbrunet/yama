@@ -3,6 +3,7 @@ package fr.jbrunet.yama.work
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.ui.graphics.toArgb
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -29,7 +30,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Every 15 min (Android minimum, may be delayed in doze): refreshes the forecast (cache + widgets), warns when rain
- * is coming within the hour, and checks once a day for a new version.
+ * is coming within the hour, and checks twice a day for a new version.
  */
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -38,8 +39,16 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         applicationContext.getSharedPreferences("worker", Context.MODE_PRIVATE).edit()
             .putLong("last_run", System.currentTimeMillis()).apply()
         val settings = app.settings.current()
-        val result = runCatching { app.forecastRepository.load(background = true) }.getOrNull()
-        app.weatherAlerts.check(settings.weatherAlerts)
+        var failed = false
+        val result = try {
+            app.forecastRepository.load(background = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+            null
+        }
+        if (!app.weatherAlerts.check(settings.weatherAlerts, settings.quietHours)) failed = true
         if (result != null && Widgets.hasMapWidget(applicationContext)) {
             runCatching { renderMapWidget(app, result.place) }
         }
@@ -49,13 +58,20 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             val prefs = applicationContext.getSharedPreferences("worker", Context.MODE_PRIVATE)
             val now = System.currentTimeMillis()
             if (now - prefs.getLong("last_update_check", 0) > TimeUnit.HOURS.toMillis(12)) {
-                prefs.edit().putLong("last_update_check", now).apply()
-                runCatching { app.updateManager.check() }.getOrNull()?.let {
-                    Notifications.update(applicationContext, it.version.toString())
+                try {
+                    val update = app.updateManager.check()
+                    // Only a successful check postpones the next one.
+                    prefs.edit().putLong("last_update_check", now).apply()
+                    update?.let { Notifications.update(applicationContext, it.version.toString()) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed = true
                 }
             }
         }
-        return Result.success()
+        // Retry transient failures with backoff, but do not loop forever.
+        return if (failed && runAttemptCount < 3) Result.retry() else Result.success()
     }
 
     /**
@@ -110,6 +126,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES) // Android minimum
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniquePeriodicWork("refresh", ExistingPeriodicWorkPolicy.UPDATE, request)

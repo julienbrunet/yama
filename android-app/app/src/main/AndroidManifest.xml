@@ -107,6 +107,10 @@
                 android:resource="@xml/widget_map" />
         </receiver>
 
+        <receiver
+            android:name=".work.DismissNotificationReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

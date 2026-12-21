@@ -80,8 +80,6 @@
     <string name="place_shown">Shown</string>
     <string name="action_delete">Delete</string>
     <string name="section_notifications">NOTIFICATIONS</string>
-    <string name="rain_alert_title">Imminent rain alert</string>
-    <string name="rain_alert_subtitle">Lets you know when rain is due within the hour</string>
     <string name="section_appearance">APPEARANCE</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_dark">Dark</string>
@@ -193,8 +191,6 @@
     <!-- Notifications -->
     <string name="channel_rain">Weather alerts</string>
     <string name="channel_updates">Updates</string>
-    <string name="notification_rain_title">Rain in %1$d min</string>
-    <string name="notification_rain_text">Rain expected in %1$s within %2$d minutes.</string>
     <string name="notification_update_title">Update available</string>
     <string name="notification_update_text">YAMA %1$s is ready to install.</string>
 
@@ -213,8 +209,8 @@
     <string name="alert_gusts">Wind gusts</string>
     <string name="alert_cold">Cold</string>
     <string name="alert_heat">Heat</string>
-    <string name="alert_threshold_above">Above (%1$s)</string>
-    <string name="alert_threshold_below">Below (%1$s)</string>
+    <string name="alert_threshold_above">More than (%1$s)</string>
+    <string name="alert_threshold_below">Less than (%1$s)</string>
     <string name="alert_next_hour">Next hour</string>
     <string name="alert_tonight">Tonight (10 pm to 8 am)</string>
     <string name="alert_tomorrow">Tomorrow</string>
@@ -222,10 +218,25 @@
     <string name="alert_mm">%1$s mm</string>
     <string name="alert_kmh">%1$s km/h</string>
     <string name="alert_celsius">%1$s °C</string>
-    <string name="alert_condition_above">Above %1$s</string>
-    <string name="alert_condition_below">Below %1$s</string>
+    <string name="alert_condition_above">More than %1$s</string>
+    <string name="alert_condition_below">Less than %1$s</string>
     <string name="alert_notification_title">%1$s · %2$s</string>
-    <string name="alert_notification_text">%1$s forecast · from %2$s</string>
+    <string name="alert_notification_rain">%1$s of rain expected · from %2$s</string>
+    <string name="alert_notification_gusts">Gusts up to %1$s · around %2$s</string>
+    <string name="alert_notification_cold">Down to %1$s · around %2$s</string>
+    <string name="alert_notification_heat">Up to %1$s · around %2$s</string>
+    <string name="alert_notification_summary">%1$d weather alerts</string>
+    <string name="alert_dismiss">Dismiss</string>
+    <string name="quiet_hours">Quiet hours</string>
+    <string name="quiet_hours_subtitle">No weather alert notifications during these hours; alerts are re-checked afterwards.</string>
+    <string name="quiet_hours_start">Start</string>
+    <string name="quiet_hours_end">End</string>
+    <string name="quiet_hours_toggle">Enable quiet hours</string>
+    <string name="alert_test">Send a test notification</string>
+    <string name="alert_test_title">Test notification</string>
+    <string name="alert_test_text">Weather alert notifications are working.</string>
+    <string name="alert_last_check">Last check: %1$s</string>
+    <string name="alert_last_check_never">Last check: not yet</string>
     <string name="alert_allow_notifications">Allow notifications</string>
     <string name="alert_permissions">Allow notifications to receive your weather alerts.</string>
     <string name="alert_allow_location">Allow location</string>
