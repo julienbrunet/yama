@@ -57,3 +57,7 @@ Every downloaded dependency is checked against `android-app/gradle/verification-
 - [`android-app/`](android-app/): Android app (Kotlin, Jetpack Compose); architecture in [`android-app/ARCHITECTURE.md`](android-app/ARCHITECTURE.md)
 - [`site/`](site/): presentation page (English and French), published on GitHub Pages
 - [`.github/workflows/`](.github/workflows/): CI (tests, screenshots, signed APK, release), security analyses and website deployment
+
+## Licence
+
+YAMA is released under the [MIT licence](LICENSE).

@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>YAMA</title>
+  <meta name="theme-color" content="#243049">
   <meta name="description" content="Local weather on Android, no ads, no tracking: rain every 15 minutes, animated rain map, widgets.">
   <style>
     /* Palette of the app's Nature theme: bluish night, pink dusk, lake water. */
     :root {
       --night: #1f2a44; --deep: #243049; --dusk: #3a4c6b; --haze: #7e7f96;
-      --peach: #f6b98a; --tile: rgba(14, 22, 38, .42); --line: rgba(242, 243, 245, .12);
-      --text: #f2f3f5; --sub: #b7bccb; --muted: #8189a0; --rain: #9cc2ea;
+      --peach: #f6b98a; --tile: rgba(14, 22, 38, .58); --line: rgba(242, 243, 245, .12);
+      --text: #f2f3f5; --sub: #c9cedd; --muted: #aeb5c6; --rain: #9cc2ea;
     }
     * { box-sizing: border-box; margin: 0; }
     body {
@@ -29,18 +30,18 @@
       background: radial-gradient(circle, #ffe2bd 0 40%, rgba(255, 210, 160, .35) 60%, transparent 72%); }
     main, .hero, .topbar { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
     .topbar { position: relative; display: flex; justify-content: flex-end; padding-top: 20px; }
-    .langswitch { display: inline-flex; gap: 2px; background: rgba(14, 22, 38, .45); backdrop-filter: blur(6px);
+    .langswitch { display: inline-flex; gap: 2px; background: rgba(14, 22, 38, .68); backdrop-filter: blur(6px);
       border-radius: 99px; padding: 3px; }
     .langswitch button { border: none; background: transparent; color: var(--sub); font: inherit; font-size: 12px;
-      letter-spacing: .5px; padding: 5px 12px; border-radius: 99px; cursor: pointer; }
+      letter-spacing: .5px; padding: 10px 16px; min-height: 44px; border-radius: 99px; cursor: pointer; }
     .langswitch button.active { background: var(--text); color: var(--night); font-weight: 600; }
     .hero { position: relative; display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px;
       align-items: end; padding-top: 24px; padding-bottom: 48px; }
     h1 { font-size: clamp(42px, 6.4vw, 66px); font-weight: 200; line-height: 1.05; letter-spacing: -1px;
       text-shadow: 0 2px 14px rgba(0, 0, 0, .35); }
-    h1 span { display: block; color: var(--sub); font-weight: 300; font-size: .52em; letter-spacing: 0; margin-top: 14px; }
+    h1 .subtitle { display: block; color: var(--sub); font-weight: 300; font-size: .52em; letter-spacing: 0; margin-top: 14px; }
     .pill { display: inline-block; margin: 22px 0 26px; padding: 5px 14px; border-radius: 99px;
-      background: rgba(14, 22, 38, .45); backdrop-filter: blur(6px); color: var(--sub);
+      background: rgba(14, 22, 38, .68); backdrop-filter: blur(6px); color: var(--sub);
       font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
     .lead { color: #dfe2ea; font-size: 18px; max-width: 30em; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
     .download { display: inline-flex; align-items: center; gap: 12px; margin-top: 30px;
@@ -69,7 +70,11 @@
     .widgets img { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
     .themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
     footer { margin-top: 72px; color: var(--muted); font-size: 13px; text-align: center; letter-spacing: .5px; }
-    footer a { color: var(--sub); }
+    footer a { color: var(--sub); display: inline-block; padding: 12px 4px; }
+    :focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
+    .skip { position: absolute; left: 16px; top: -60px; z-index: 10; background: var(--text); color: var(--night);
+      padding: 12px 18px; border-radius: 12px; font-weight: 600; }
+    .skip:focus { top: 16px; }
     @media (max-width: 800px) {
       .hero { grid-template-columns: 1fr; padding-top: 24px; gap: 36px; }
       .phone { margin-bottom: -90px; }
@@ -82,10 +87,11 @@
   </style>
 </head>
 <body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
 <div class="topbar">
-  <div class="langswitch">
-    <button type="button" data-lang="en">EN</button>
-    <button type="button" data-lang="fr">FR</button>
+  <div class="langswitch" role="group" aria-label="Language / Langue">
+    <button type="button" data-lang="en" aria-pressed="true">EN</button>
+    <button type="button" data-lang="fr" aria-pressed="false">FR</button>
   </div>
 </div>
 <header class="sky">
@@ -105,7 +111,7 @@
   </svg>
   <div class="hero">
     <div>
-      <h1 data-i18n="title">YAMA<span data-i18n="subtitle">Local weather, nothing else.</span></h1>
+      <h1><span data-i18n="title">YAMA</span><span class="subtitle" data-i18n="subtitle">Local weather, nothing else.</span></h1>
       <div class="pill" data-i18n="pill">Android · free · open source</div>
       <p class="lead" data-i18n="lead">Rain over the next two hours every 15 minutes, smooth animated rain map with clouds and wind,
         7-day forecast and widgets. No ads, no tracking, no account.</p>
@@ -113,13 +119,13 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
         <span data-i18n="download">Download the APK</span>
       </a>
-      <span class="version" id="version" data-i18n="version-default">Latest version on GitHub Releases</span>
+      <span class="version" id="version">Latest version on GitHub Releases</span>
     </div>
-    <div class="phone"><img src="home_nature.jpg" data-img="home_nature" alt="" data-i18n-alt="phone-alt" width="720" height="1560"></div>
+    <div class="phone"><img fetchpriority="high" decoding="async" src="home_nature.jpg" data-img="home_nature" alt="Nature theme home screen at dusk: mountain and lake landscape, temperature and forecast" data-i18n-alt="phone-alt" width="720" height="1560"></div>
   </div>
 </header>
 
-<main>
+<main id="main">
   <section>
     <h2 data-i18n="features-h2">What the app does</h2>
     <div class="tiles">
@@ -135,41 +141,41 @@
   <section>
     <h2 data-i18n="gallery-h2">YAMA in pictures</h2>
     <div class="gallery">
-      <figure><img src="nature_sunny_day.jpg" data-img="nature_sunny_day" alt="" data-i18n-alt="g1-alt" width="720" height="1560"><figcaption data-i18n="g1-cap">Bright sun</figcaption></figure>
-      <figure><img src="nature_clear_night.jpg" data-img="nature_clear_night" alt="" data-i18n-alt="g2-alt" width="720" height="1560"><figcaption data-i18n="g2-cap">Clear night</figcaption></figure>
-      <figure><img src="nature_scrolled.jpg" data-img="nature_scrolled" alt="" data-i18n-alt="g3-alt" width="720" height="1560"><figcaption data-i18n="g3-cap">Tiles, sun and 7 days</figcaption></figure>
-      <figure><img src="map.jpg" data-img="map" alt="Rain front over the Rhône Valley, with Lyon, Saint-Étienne and Valence visible above the rain" data-i18n-alt="g4-alt" width="720" height="1560"><figcaption data-i18n="g4-cap">Example forecast in the Rhône Valley</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="nature_sunny_day.jpg" data-img="nature_sunny_day" alt="Nature theme in bright sunshine" data-i18n-alt="g1-alt" width="720" height="1560"><figcaption data-i18n="g1-cap">Bright sun</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="nature_clear_night.jpg" data-img="nature_clear_night" alt="Nature theme at night, starry sky" data-i18n-alt="g2-alt" width="720" height="1560"><figcaption data-i18n="g2-cap">Clear night</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="nature_scrolled.jpg" data-img="nature_scrolled" alt="Bottom of the home screen: tiles, sunrise and sunset, 7 days" data-i18n-alt="g3-alt" width="720" height="1560"><figcaption data-i18n="g3-cap">Tiles, sun and 7 days</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="map.jpg" data-img="map" alt="Rain front over the Rhône Valley, with Lyon, Saint-Étienne and Valence visible above the rain" data-i18n-alt="g4-alt" width="720" height="1560"><figcaption data-i18n="g4-cap">Example forecast in the Rhône Valley</figcaption></figure>
     </div>
   </section>
 
   <section>
     <h2 data-i18n="widgets-h2">Widgets</h2>
     <div class="widgets">
-      <img src="widget_day.jpg" data-img="widget_day" alt="" data-i18n-alt="w1-alt" width="720" height="400">
-      <img src="widget_12h.jpg" data-img="widget_12h" alt="" data-i18n-alt="w2-alt" width="720" height="340">
+      <img loading="lazy" decoding="async" src="widget_day.jpg" data-img="widget_day" alt="Day widget: current weather, time and next 6 hours" data-i18n-alt="w1-alt" width="720" height="400">
+      <img loading="lazy" decoding="async" src="widget_12h.jpg" data-img="widget_12h" alt="12 h widget: the next 12 hours" data-i18n-alt="w2-alt" width="720" height="340">
     </div>
   </section>
 
   <section>
     <h2 data-i18n="themes-h2">Five themes</h2>
     <div class="themes">
-      <figure><img src="home_slate.jpg" data-img="home_slate" alt="" data-i18n-alt="t1-alt" width="720" height="1560"><figcaption data-i18n="t1-cap">Slate</figcaption></figure>
-      <figure><img src="home_sky.jpg" data-img="home_sky" alt="" data-i18n-alt="t2-alt" width="720" height="1560"><figcaption data-i18n="t2-cap">Sky</figcaption></figure>
-      <figure><img src="home_pastel.jpg" data-img="home_pastel" alt="" data-i18n-alt="t3-alt" width="720" height="1560"><figcaption data-i18n="t3-cap">Pastel</figcaption></figure>
-      <figure><img src="home_aurora.jpg" data-img="home_aurora" alt="" data-i18n-alt="t4-alt" width="720" height="1560"><figcaption data-i18n="t4-cap">Aurora</figcaption></figure>
-      <figure><img src="home_nature.jpg" data-img="home_nature" alt="" data-i18n-alt="t5-alt" width="720" height="1560"><figcaption data-i18n="t5-cap">Nature</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="home_slate.jpg" data-img="home_slate" alt="Slate theme" data-i18n-alt="t1-alt" width="720" height="1560"><figcaption data-i18n="t1-cap">Slate</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="home_sky.jpg" data-img="home_sky" alt="Sky theme" data-i18n-alt="t2-alt" width="720" height="1560"><figcaption data-i18n="t2-cap">Sky</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="home_pastel.jpg" data-img="home_pastel" alt="Pastel theme" data-i18n-alt="t3-alt" width="720" height="1560"><figcaption data-i18n="t3-cap">Pastel</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="home_aurora.jpg" data-img="home_aurora" alt="Aurora theme" data-i18n-alt="t4-alt" width="720" height="1560"><figcaption data-i18n="t4-cap">Aurora</figcaption></figure>
+      <figure><img loading="lazy" decoding="async" src="home_nature.jpg" data-img="home_nature" alt="Nature theme in the rain" data-i18n-alt="t5-alt" width="720" height="1560"><figcaption data-i18n="t5-cap">Nature</figcaption></figure>
     </div>
   </section>
 
   <footer data-i18n-html="footer">
-    Weather data <a href="https://open-meteo.com">Open-Meteo</a>, Météo-France, RainViewer, EUMETSAT · Source code <a href="https://github.com/julienbrunet/yama">GitHub</a>
+    Weather data <a href="https://open-meteo.com">Open-Meteo</a>, <a href="https://portail-api.meteofrance.fr">Météo-France</a>, <a href="https://www.rainviewer.com">RainViewer</a>, <a href="https://view.eumetsat.int">EUMETSAT</a>, map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Source code <a href="https://github.com/julienbrunet/yama">GitHub</a> · <a href="https://github.com/julienbrunet/yama/blob/main/LICENSE">MIT licence</a>
   </footer>
 </main>
 <script>
 (function () {
   var STRINGS = {
     en: {
-      title: "YAMA", subtitle: "Local weather, nothing else.",
+      title: "YAMA", subtitle: "Local weather, nothing else.", skip: "Skip to content",
       pill: "Android · free · open source",
       lead: "Rain over the next two hours every 15 minutes, smooth animated rain map with clouds and wind, " +
         "7-day forecast and widgets. No ads, no tracking, no account.",
@@ -196,11 +202,10 @@
       "t3-alt": "Pastel theme", "t3-cap": "Pastel",
       "t4-alt": "Aurora theme", "t4-cap": "Aurora",
       "t5-alt": "Nature theme in the rain", "t5-cap": "Nature",
-      footer: "Weather data <a href=\"https://open-meteo.com\">Open-Meteo</a>, Météo-France, RainViewer, EUMETSAT · " +
-        "Source code <a href=\"https://github.com/julienbrunet/yama\">GitHub</a>",
+      footer: "Weather data <a href=\"https://open-meteo.com\">Open-Meteo</a>, <a href=\"https://portail-api.meteofrance.fr\">Météo-France</a>, <a href=\"https://www.rainviewer.com\">RainViewer</a>, <a href=\"https://view.eumetsat.int\">EUMETSAT</a>, map © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors · Source code <a href=\"https://github.com/julienbrunet/yama\">GitHub</a> · <a href=\"https://github.com/julienbrunet/yama/blob/main/LICENSE\">MIT licence</a>",
     },
     fr: {
-      title: "YAMA", subtitle: "La météo locale, rien d'autre.",
+      title: "YAMA", subtitle: "La météo locale, rien d'autre.", skip: "Aller au contenu",
       pill: "Android · gratuit · open-source",
       lead: "Pluie des deux prochaines heures au quart d'heure, carte de pluie animée avec nuages et vent, " +
         "prévisions sur 7 jours et widgets. Sans publicité, sans pistage, sans compte.",
@@ -227,8 +232,7 @@
       "t3-alt": "Thème Pastel", "t3-cap": "Pastel",
       "t4-alt": "Thème Aurore", "t4-cap": "Aurore",
       "t5-alt": "Thème Nature sous la pluie", "t5-cap": "Nature",
-      footer: "Données météo <a href=\"https://open-meteo.com\">Open-Meteo</a>, Météo-France, RainViewer, EUMETSAT · " +
-        "Code source <a href=\"https://github.com/julienbrunet/yama\">GitHub</a>",
+      footer: "Données météo <a href=\"https://open-meteo.com\">Open-Meteo</a>, <a href=\"https://portail-api.meteofrance.fr\">Météo-France</a>, <a href=\"https://www.rainviewer.com\">RainViewer</a>, <a href=\"https://view.eumetsat.int\">EUMETSAT</a>, fond de carte © contributeurs <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> · Code source <a href=\"https://github.com/julienbrunet/yama\">GitHub</a> · <a href=\"https://github.com/julienbrunet/yama/blob/main/LICENSE\">licence MIT</a>",
     },
   };
 
@@ -238,6 +242,18 @@
       if (stored === "en" || stored === "fr") return stored;
     } catch (e) {}
     return (navigator.language || "en").toLowerCase().indexOf("fr") === 0 ? "fr" : "en";
+  }
+
+  var release = null;
+  function renderVersion(lang) {
+    var el = document.getElementById("version");
+    if (!el) return;
+    if (release) {
+      var locale = lang === "fr" ? "fr-FR" : "en-US";
+      el.textContent = release.name + " · " + new Date(release.published_at).toLocaleDateString(locale);
+    } else {
+      el.textContent = (STRINGS[lang] || STRINGS.en)["version-default"];
+    }
   }
 
   function applyLang(lang) {
@@ -260,8 +276,11 @@
       el.src = lang === "fr" ? "fr/" + base + ".jpg" : base + ".jpg";
     });
     document.querySelectorAll(".langswitch button").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute("data-lang") === lang);
+      var active = b.getAttribute("data-lang") === lang;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", active ? "true" : "false");
     });
+    renderVersion(lang);
     try { localStorage.setItem("yama-lang", lang); } catch (e) {}
   }
 
@@ -275,9 +294,8 @@
   fetch("https://api.github.com/repos/julienbrunet/yama/releases/latest")
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (r) {
-      var lang = document.documentElement.lang === "fr" ? "fr-FR" : "en-US";
-      document.getElementById("version").textContent =
-        r.name + " · " + new Date(r.published_at).toLocaleDateString(lang);
+      release = r;
+      renderVersion(document.documentElement.lang === "fr" ? "fr" : "en");
     })
     .catch(function () {});
 })();
