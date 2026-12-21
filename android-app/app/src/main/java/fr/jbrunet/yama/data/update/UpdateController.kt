@@ -1,5 +1,7 @@
 package fr.jbrunet.yama.data.update
 
+import fr.jbrunet.yama.domain.runCatchingCancellable
+
 import fr.jbrunet.yama.data.local.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 sealed interface UpdateUiState {
@@ -31,12 +34,15 @@ class UpdateController(
     val state: StateFlow<UpdateUiState> = _state
 
     private var lastCheck = 0L
+    private val checkMutex = kotlinx.coroutines.sync.Mutex()
     private var downloadJob: Job? = null
 
     /** Checks GitHub; if a newer version exists and automatic updates are on, downloads it. */
-    suspend fun check(): AvailableUpdate? {
+    suspend fun check(): AvailableUpdate? = checkMutex.withLock {
+        val available = manager.check()
+        // Only a successful check postpones the next routine one.
         lastCheck = clock()
-        val available = manager.check() ?: return null
+        if (available == null) return@withLock null
         val current = _state.value
         val known = when (current) {
             is UpdateUiState.Available -> current.update
@@ -49,13 +55,13 @@ class UpdateController(
             _state.value = UpdateUiState.Available(available)
             if (settings.current().autoUpdate) download()
         }
-        return available
+        available
     }
 
     /** Routine check (launch, back to the foreground), at most every 30 min. */
     fun checkIfDue() {
         if (clock() - lastCheck < CHECK_INTERVAL_MS) return
-        scope.launch { runCatching { check() } }
+        scope.launch { runCatchingCancellable { check() } }
     }
 
     fun onAction() {
@@ -71,8 +77,16 @@ class UpdateController(
         if (downloadJob?.isActive == true) return
         _state.value = UpdateUiState.Downloading(available, 0f)
         downloadJob = scope.launch {
-            val apk = manager.download(available) { _state.value = UpdateUiState.Downloading(available, it) }
-            _state.value = if (apk != null) UpdateUiState.Ready(available, apk) else UpdateUiState.Available(available)
+            try {
+                val apk = manager.download(available) { _state.value = UpdateUiState.Downloading(available, it) }
+                _state.value = if (apk != null) UpdateUiState.Ready(available, apk) else UpdateUiState.Available(available)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _state.value = UpdateUiState.Available(available)
+                throw e
+            } catch (_: Exception) {
+                // Never stay stuck in Downloading: the user can retry from Available.
+                _state.value = UpdateUiState.Available(available)
+            }
         }
     }
 

@@ -1,5 +1,7 @@
 package fr.jbrunet.yama.ui.map
 
+import fr.jbrunet.yama.domain.runCatchingCancellable
+
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -119,6 +121,10 @@ class MapViewModel(
     val state: StateFlow<MapUiState> = _state
     private var player: Job? = null
     private var viewportJob: Job? = null
+    private var loadJob: Job? = null
+    private var windJob: Job? = null
+    /** Incremented by every load: only the latest generation may write state/progress. */
+    private var loadGeneration = 0
 
     /** Place shown on the home screen (position or saved place), provided by the screen. */
     private var place: Place? = null
@@ -153,8 +159,10 @@ class MapViewModel(
     fun onViewportChanged(bounds: Bounds) {
         viewport = bounds
         viewportJob?.cancel()
+        val generation = loadGeneration
         viewportJob = viewModelScope.launch {
             delay(400)
+            if (generation != loadGeneration || viewport != bounds) return@launch
             val s = _state.value as? MapUiState.Ready ?: return@launch
             if (!RainMapRepository.needsNewGrid(s.map.grid, bounds)) return@launch
             val now = clock() / 1000
@@ -164,16 +172,24 @@ class MapViewModel(
                 ForecastFrames(cached.second)
             } else {
                 _state.value = s.copy(refreshing = true)
-                runCatching { rainMaps.forecastFor(grid, now) }.getOrNull()
+                runCatchingCancellable { rainMaps.forecastFor(grid, now) }.getOrNull()
             }
             if (forecast != null) ForecastBitmaps.prepare(forecast.frames)
             ensureActive()
+            if (generation != loadGeneration || viewport != bounds) return@launch
             val cur = _state.value as? MapUiState.Ready ?: return@launch
-            _state.value = if (forecast == null || forecast.frames.isEmpty()) {
+            if (cur.place != s.place) return@launch
+            val gridChanged = forecast != null && forecast.frames.isNotEmpty()
+            _state.value = if (!gridChanged) {
                 cur.copy(refreshing = false)
             } else {
-                val map = cur.map.withForecast(grid, forecast.frames)
+                val map = cur.map.withForecast(grid, forecast!!.frames)
                 cur.withMap(map).copy(refreshing = false, partial = forecast.partial)
+            }
+            // The grid changed: previously loaded wind no longer matches the area.
+            if (gridChanged) {
+                invalidateWind()
+                if (_wind.value.visible) loadWind()
             }
         }
     }
@@ -181,18 +197,24 @@ class MapViewModel(
     /** Current loading step, shown on the waiting screen and the pill. */
     val progress: StateFlow<LoadProgress?> = rainMaps.progress
 
-    fun load() = viewModelScope.launch {
+    fun load() {
+        // Supersede any in-flight load/viewport/wind work for the previous place or grid.
+        loadJob?.cancel()
+        viewportJob?.cancel()
+        invalidateWind()
+        val generation = ++loadGeneration
+        loadJob = viewModelScope.launch {
         val previous = _state.value as? MapUiState.Ready
         if (previous == null) _state.value = MapUiState.Loading else _state.value = previous.copy(refreshing = true)
-        _state.value = runCatching {
+        val loaded = runCatchingCancellable {
             coroutineScope {
                 val place = place ?: forecasts.resolvePlace()
                 val grid = (viewport ?: initialViewport(place))?.let(RainMapRepository::gridFor)
                     ?: RainMapRepository.gridAround(place)
-                val forecast = async { runCatching { rainMaps.forecastFor(grid, clock() / 1000) } }
+                val forecast = async { runCatchingCancellable { rainMaps.forecastFor(grid, clock() / 1000) } }
                 val radar = rainMaps.radar()
                 // First display: the map and the radar appear without waiting for the forecast.
-                if (previous == null && radar.isNotEmpty() && !forecast.isCompleted) {
+                if (generation == loadGeneration && previous == null && radar.isNotEmpty() && !forecast.isCompleted) {
                     _state.value = MapUiState.Ready(place, RainMap(grid, radar), radar.lastIndex, loadedAt = clock(), refreshing = true)
                 }
                 val predicted = forecast.await()
@@ -214,7 +236,17 @@ class MapViewModel(
         }.getOrElse {
             (_state.value as? MapUiState.Ready)?.copy(refreshing = false) ?: MapUiState.Error(it.staleReason())
         }
-        rainMaps.progress.value = null
+        if (generation == loadGeneration) {
+            rainMaps.progress.value = null
+            val wasPlaying = (_state.value as? MapUiState.Ready)?.playing == true
+            _state.value = loaded
+            // A refreshed map replaces the playback target: restart the loop instead of
+            // leaving playing=true with a dead player (pause icon, nothing moving).
+            val ready = loaded as? MapUiState.Ready
+            if (wasPlaying && ready != null) startPlayback(ready.copy(playing = false, blend = null))
+            if (_wind.value.visible && ready != null) loadWind()
+        }
+        }
     }
 
     /**
@@ -238,22 +270,38 @@ class MapViewModel(
     val wind: StateFlow<WindUiState> = _wind
 
     /** Shows / hides the wind; downloads it (one Open-Meteo call) if missing or older than 30 min. */
+    /** Drops loaded wind (place/grid changed). Callers reload it once the new state is set. */
+    private fun invalidateWind() {
+        windJob?.cancel()
+        _wind.value = WindUiState(visible = _wind.value.visible)
+    }
+
+    private fun loadWind() {
+        val s = _state.value as? MapUiState.Ready ?: return
+        val grid = s.map.grid
+        windJob?.cancel()
+        windJob = viewModelScope.launch {
+            _wind.value = _wind.value.copy(loading = true)
+            val result = runCatchingCancellable { rainMaps.wind(grid) }
+            // Discard if the map moved to another grid meanwhile.
+            if ((_state.value as? MapUiState.Ready)?.map?.grid != grid) return@launch
+            _wind.value = result.fold(
+                { _wind.value.copy(loading = false, frames = it, loadedAt = clock(), failed = false) },
+                { _wind.value.copy(loading = false, failed = true) },
+            )
+        }
+    }
+
     fun toggleWind() {
         val w = _wind.value
         if (w.visible) {
-            _wind.value = w.copy(visible = false)
+            windJob?.cancel()
+            _wind.value = w.copy(visible = false, loading = false)
             return
         }
         _wind.value = w.copy(visible = true, failed = false)
         if (w.frames.isNotEmpty() && clock() - w.loadedAt < 30 * 60_000L) return
-        val s = _state.value as? MapUiState.Ready ?: return
-        viewModelScope.launch {
-            _wind.value = _wind.value.copy(loading = true)
-            _wind.value = runCatching { rainMaps.wind(s.map.grid) }.fold(
-                { _wind.value.copy(loading = false, frames = it, loadedAt = clock()) },
-                { _wind.value.copy(loading = false, failed = true) },
-            )
-        }
+        loadWind()
     }
 
     fun select(index: Int) {

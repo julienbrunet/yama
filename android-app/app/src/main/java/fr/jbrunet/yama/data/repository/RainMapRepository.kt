@@ -1,5 +1,7 @@
 package fr.jbrunet.yama.data.repository
 
+import fr.jbrunet.yama.domain.runCatchingCancellable
+
 import fr.jbrunet.yama.data.arome.AromePiSource
 import fr.jbrunet.yama.data.remote.GridPointDto
 import fr.jbrunet.yama.data.remote.OpenMeteoBusyException
@@ -36,15 +38,15 @@ class RainMapRepository(
     val progress = MutableStateFlow<LoadProgress?>(null)
 
     /** RainViewer radar frames (recent past), quick to get. */
-    suspend fun radar(): List<MapFrame> = runCatching { rainViewer.maps().toFrames() }.getOrDefault(emptyList())
+    suspend fun radar(): List<MapFrame> = runCatchingCancellable { rainViewer.maps().toFrames() }.getOrDefault(emptyList())
 
     suspend fun load(
         center: Place,
         grid: ForecastGrid = gridAround(center),
         now: Long = System.currentTimeMillis() / 1000,
     ): RainMap = withContext(Dispatchers.Default) {
-        val radar = async { runCatching { rainViewer.maps().toFrames() }.getOrDefault(emptyList()) }
-        val forecast = async { runCatching { forecastFor(grid, now).frames } }
+        val radar = async { runCatchingCancellable { rainViewer.maps().toFrames() }.getOrDefault(emptyList()) }
+        val forecast = async { runCatchingCancellable { forecastFor(grid, now).frames } }
         // Radar and forecast are independent: one may fail without hiding the other.
         val frames = radar.await() + forecast.await().getOrNull().orEmpty()
         if (frames.isEmpty()) throw forecast.await().exceptionOrNull() ?: IllegalStateException("No rain data")
@@ -80,7 +82,7 @@ class RainMapRepository(
             progress.value = LoadProgress(if (key != null) LoadStage.METEO_FRANCE else LoadStage.OPEN_METEO)
             val aromeFrames = key?.let {
                 async {
-                    runCatching {
+                    runCatchingCancellable {
                         arome.forecast(it, grid, now) { done, total -> progress.value = LoadProgress(LoadStage.METEO_FRANCE, done, total) }
                     }.getOrDefault(emptyList())
                 }
@@ -88,7 +90,7 @@ class RainMapRepository(
             // With AROME-PI, Open-Meteo is only used beyond +6 h: a coarse grid is enough
             // (≈ 80 points instead of 192) and spares the per-minute quota.
             val openMeteoGrid = if (key != null) coarse(grid) else grid
-            val openMeteoFrames = runCatching { openMeteoFrames(openMeteoGrid, now) }
+            val openMeteoFrames = runCatchingCancellable { openMeteoFrames(openMeteoGrid, now) }
             val precise = aromeFrames?.await().orEmpty()
             val after = precise.lastOrNull()?.time ?: Long.MIN_VALUE
             // AROME-PI has no clouds: take Open-Meteo's for the same time.
@@ -112,7 +114,7 @@ class RainMapRepository(
     suspend fun currentFrame(grid: ForecastGrid, allowOpenMeteo: Boolean, now: Long = System.currentTimeMillis() / 1000): MapFrame.Forecast? = withContext(Dispatchers.Default) {
         val key = aromeKey()?.takeIf { it.isNotBlank() && AromePiSource.covers(grid) }
         if (key != null) {
-            runCatching { arome.forecast(key, grid, now, maxFrames = 1) }.getOrNull()
+            runCatchingCancellable { arome.forecast(key, grid, now, maxFrames = 1) }.getOrNull()
                 ?.filterIsInstance<MapFrame.Forecast>()?.firstOrNull()?.let { return@withContext it }
         }
         if (!allowOpenMeteo) return@withContext null

@@ -62,10 +62,18 @@ class ForecastRepository(
             // Privacy: position rounded to ~1 km, which makes no difference to a weather forecast.
             val dto = api.forecast(roundCoordinate(target.latitude), roundCoordinate(target.longitude))
             val now = clock()
+            // Map first: an invalid response must not poison the cache.
+            val domain = dto.toDomain()
             cache.write(CachedForecast(target, now, dto))
-            LocalForecast(target, dto.toDomain(), now)
+            LocalForecast(target, domain, now)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            cached()?.copy(staleReason = e.staleReason()) ?: throw e
+            // Only fall back to the cache of the same place (or the same current position).
+            cached()?.takeIf {
+                it.place.sameAs(target) ||
+                    (it.place.detail == LocationProvider.CURRENT_DETAIL && target.detail == LocationProvider.CURRENT_DETAIL)
+            }?.copy(staleReason = e.staleReason()) ?: throw e
         }
     }
 
@@ -101,7 +109,7 @@ internal fun ForecastDto.toDomain(): Forecast {
     val hours = hourly?.let { h ->
         val currentHour = c.time.take(13) + ":00"
         h.time.indices
-            .filter { h.time[it] >= currentHour && h.temperature[it] != null }
+            .filter { h.time[it] >= currentHour && h.temperature.getOrNull(it) != null }
             .take(HOURLY_COUNT)
             .map { i ->
                 HourlyForecast(
@@ -113,9 +121,13 @@ internal fun ForecastDto.toDomain(): Forecast {
             }
     }.orEmpty()
     val days = daily?.let { d ->
-        d.time.indices.map { i ->
+        d.time.indices.mapNotNull { i ->
+            val min = d.tempMin.getOrNull(i) ?: return@mapNotNull null
+            val max = d.tempMax.getOrNull(i) ?: return@mapNotNull null
             DailyForecast(
-                d.time[i], d.tempMin[i], d.tempMax[i], d.precipitationSum[i], d.weatherCode[i],
+                d.time[i], min, max,
+                (d.precipitationSum.getOrNull(i) ?: 0.0).coerceAtLeast(0.0),
+                d.weatherCode.getOrNull(i) ?: c.weatherCode,
                 d.sunrise.getOrNull(i), d.sunset.getOrNull(i),
             )
         }
@@ -125,7 +137,7 @@ internal fun ForecastDto.toDomain(): Forecast {
             time = c.time,
             temperature = c.temperature,
             apparentTemperature = c.apparentTemperature,
-            humidity = c.humidity,
+            humidity = c.humidity.coerceIn(0, 100),
             precipitation = c.precipitation,
             weatherCode = c.weatherCode,
             windSpeed = c.windSpeed,

@@ -111,6 +111,25 @@ internal fun mapLabelsFilter(dark: Boolean): ColorMatrixColorFilter {
 const val RADAR_MAX_ZOOM = 7
 
 /**
+ * Scope that survives detach/reattach cycles: osmdroid may detach an overlay that the
+ * screen later re-adds, so a cancelled scope is recreated on next use instead of
+ * silently dropping every download.
+ */
+private class OverlayScope {
+    private var job = SupervisorJob()
+    var scope = CoroutineScope(job + Dispatchers.Main)
+        private set
+    fun launch(block: suspend CoroutineScope.() -> Unit) {
+        if (!job.isActive) {
+            job = SupervisorJob()
+            scope = CoroutineScope(job + Dispatchers.Main)
+        }
+        scope.launch(block = block)
+    }
+    fun cancel() = job.cancel()
+}
+
+/**
  * RainViewer radar drawn by hand: tiles at zoom min(map, 7), stretched to the current zoom.
  * (An osmdroid TilesOverlay would request z ≥ 8 tiles, which RainViewer refuses.)
  */
@@ -120,7 +139,7 @@ class RadarOverlay(private val view: MapView) : Overlay() {
     var next: MapFrame.Radar? = null
     var mix: Float = 0f
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = OverlayScope()
     private val pending = mutableSetOf<String>()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val a = Point()
@@ -172,6 +191,7 @@ class RadarOverlay(private val view: MapView) : Overlay() {
 
     override fun onDetach(mapView: MapView) {
         scope.cancel()
+        pending.clear()
     }
 }
 
@@ -449,7 +469,7 @@ class SatelliteOverlay(
     var box: fr.jbrunet.yama.data.satellite.MercatorBox? = null
     var paint = cloudPaint(dark = true)
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = OverlayScope()
     private val pending = mutableSetOf<String>()
     private val a = Point()
     private val b = Point()
@@ -482,6 +502,7 @@ class SatelliteOverlay(
 
     override fun onDetach(mapView: MapView) {
         scope.cancel()
+        pending.clear()
     }
 
     private fun mercLon(x: Double) = x / fr.jbrunet.yama.data.satellite.MercatorBox.HALF * 180
