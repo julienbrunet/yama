@@ -159,7 +159,12 @@ fun WidgetConfigContent(initial: WidgetStyle, isMap: Boolean, onSave: (WidgetSty
 /** Widget preview on a fake wallpaper (gradient), with the same colours as the real one. */
 @Composable
 private fun Preview(style: WidgetStyle, isMap: Boolean) {
-    val palette = LocalSlate.current
+    // Real widgets always use the slate palettes, whatever the app theme is.
+    val palette = if (androidx.compose.foundation.isSystemInDarkTheme()) {
+        fr.jbrunet.yama.ui.theme.DarkSlate
+    } else {
+        fr.jbrunet.yama.ui.theme.LightSlate
+    }
     val colors = WidgetColors(palette, style)
     val text = Triple(colors.primaryColor, colors.secondaryColor, colors.secondaryColor)
     Box(

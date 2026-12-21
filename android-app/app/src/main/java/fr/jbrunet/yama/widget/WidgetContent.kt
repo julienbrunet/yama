@@ -125,7 +125,17 @@ fun WidgetFrame(
 fun EmptyContent(c: WidgetColors) =
     Text(LocalContext.current.getString(R.string.widget_empty), style = TextStyle(color = c.secondary, fontSize = 13.sp))
 
+/** Older than this, widget data is labelled with its update time instead of looking live. */
+private const val STALE_AFTER_MS = 35 * 60_000L
+
+internal fun isStale(data: LocalForecast, nowMillis: Long = System.currentTimeMillis()): Boolean =
+    nowMillis - data.fetchedAtMillis > STALE_AFTER_MS
+
 private fun rainText(context: Context, data: LocalForecast): String {
+    // A "rain in 20 min" computed from hours-old steps would be a lie.
+    if (System.currentTimeMillis() - data.fetchedAtMillis > 2 * 60 * 60_000L) {
+        return context.getString(R.string.widget_stale)
+    }
     val steps = data.forecast.nextPrecipitation
     val minutes = minutesUntilRain(steps)
     return when {
@@ -171,6 +181,19 @@ private fun CurrentBlock(data: LocalForecast, c: WidgetColors, big: Boolean) {
                 style = TextStyle(color = c.primary, fontSize = if (big) 30.sp else 26.sp, fontWeight = FontWeight.Normal),
             )
             Text(data.place.name, style = TextStyle(color = c.secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            if (isStale(data)) {
+                val locale = LocalContext.current.resources.configuration.locales[0]
+                val zone = runCatching { java.time.ZoneId.of(data.forecast.timezone) }
+                    .getOrDefault(java.time.ZoneId.systemDefault())
+                val time = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+                    .withLocale(locale).withZone(zone)
+                    .format(java.time.Instant.ofEpochMilli(data.fetchedAtMillis))
+                Text(
+                    LocalContext.current.getString(R.string.widget_updated, time),
+                    style = TextStyle(color = c.muted, fontSize = 11.sp),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -281,11 +304,12 @@ fun WeekContent(data: LocalForecast, c: WidgetColors) {
     Column(GlanceModifier.fillMaxWidth()) {
         Header(data, c)
         Spacer(GlanceModifier.height(8.dp))
-        data.forecast.days.take(5).forEach { d ->
+        data.forecast.days.filter { it.date >= data.forecast.current.time.take(10) }.take(5).forEach { d ->
             Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    LocalDate.parse(d.date).dayOfWeek.getDisplayName(JavaTextStyle.SHORT, locale)
-                        .replaceFirstChar { it.uppercase() },
+                    runCatching { LocalDate.parse(d.date) }.getOrNull()?.dayOfWeek
+                        ?.getDisplayName(JavaTextStyle.SHORT, locale)
+                        ?.replaceFirstChar { it.uppercase(locale) } ?: d.date,
                     style = TextStyle(color = c.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     modifier = GlanceModifier.width(46.dp),
                 )

@@ -1,5 +1,8 @@
 package fr.jbrunet.yama.ui.forecast
 
+import fr.jbrunet.yama.domain.today
+import fr.jbrunet.yama.domain.todayOrNext
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +87,7 @@ fun NatureForecastContent(
     val forecast = data.forecast
     val c = forecast.current
     val condition = WeatherCondition.fromWmo(c.weatherCode)
-    val today = forecast.days.firstOrNull()
+    val today = forecast.todayOrNext
     val sun = sunPosition(c.time, today?.sunrise, today?.sunset)
     Box(Modifier.fillMaxSize().background(Slate.Background)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -146,7 +149,7 @@ fun NatureForecastContent(
                     // Failed update: tell how old the data is and why.
                     data.staleReason?.let {
                         Spacer(Modifier.height(10.dp))
-                        StalePill(data.fetchedAtMillis, it)
+                        StalePill(data.fetchedAtMillis, it, data.forecast.timezone)
                     }
                 }
             }

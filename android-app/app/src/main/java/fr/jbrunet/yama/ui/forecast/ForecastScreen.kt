@@ -1,5 +1,8 @@
 package fr.jbrunet.yama.ui.forecast
 
+import fr.jbrunet.yama.domain.today
+import fr.jbrunet.yama.domain.todayOrNext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -183,7 +186,7 @@ fun ForecastContent(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(longDate(forecast.current.time))
             // Failed update: tell how old the data is and why.
-            data.staleReason?.let { StalePill(data.fetchedAtMillis, it) }
+            data.staleReason?.let { StalePill(data.fetchedAtMillis, it, data.forecast.timezone) }
         }
         }
 
@@ -224,7 +227,7 @@ fun ForecastContent(
 @Composable
 internal fun CurrentTiles(data: LocalForecast) {
     val c = data.forecast.current
-    val today = data.forecast.days.firstOrNull()
+    val today = data.forecast.today
     val locale = currentLocale()
     TileGrid(
         listOf(
@@ -244,11 +247,14 @@ internal fun longDate(time: String): String =
     LocalContext.current.formatDate(R.string.date_long_pattern, LocalDateTime.parse(time), currentLocale()) +
         " · " + time.substringAfter('T')
 
-/** Failed update: “data from 14:05 · no network”. */
+/** Failed update: “data from 21 Dec, 14:05 · no network”, in the place's time zone. */
 @Composable
-internal fun StalePill(fetchedAtMillis: Long, reason: StaleReason, modifier: Modifier = Modifier) {
-    val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-        .format(java.time.Instant.ofEpochMilli(fetchedAtMillis).atZone(java.time.ZoneId.systemDefault()))
+internal fun StalePill(fetchedAtMillis: Long, reason: StaleReason, timezone: String = "GMT", modifier: Modifier = Modifier) {
+    val zone = runCatching { java.time.ZoneId.of(timezone) }.getOrDefault(java.time.ZoneId.systemDefault())
+    val time = java.time.format.DateTimeFormatter
+        .ofLocalizedDateTime(java.time.format.FormatStyle.SHORT)
+        .withLocale(currentLocale()).withZone(zone)
+        .format(java.time.Instant.ofEpochMilli(fetchedAtMillis))
     Pill(stringResource(R.string.stale_data, time, stringResource(reason.labelRes)), modifier)
 }
 

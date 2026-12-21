@@ -133,6 +133,7 @@ internal fun ForecastDto.toDomain(): Forecast {
         }
     }.orEmpty()
     return Forecast(
+        timezone = timezone,
         current = CurrentWeather(
             time = c.time,
             temperature = c.temperature,
