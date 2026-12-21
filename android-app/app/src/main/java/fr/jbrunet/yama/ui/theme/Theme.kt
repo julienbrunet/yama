@@ -62,8 +62,8 @@ val DarkSlate = SlatePalette(
     tile = Color(0xFF2F333D),
     tileHighlight = Color(0xFF3D424E),
     primary = Color(0xFFF2F3F5),
-    secondary = Color(0xFF9AA0AC),
-    muted = Color(0xFF6B717D),
+    secondary = Color(0xFFC0C6CF),
+    muted = Color(0xFFADB3BE),
     rain = Color(0xFF8FB3D9),
     isDark = true,
 )
@@ -73,28 +73,28 @@ val LightSlate = SlatePalette(
     background = Color(0xFFE9EBEF),
     tile = Color(0xFFF8F9FA),
     tileHighlight = Color(0xFFDADDE3),
-    primary = Color(0xFF555B67),
-    secondary = Color(0xFF7A808B),
-    muted = Color(0xFFA0A5AE),
-    rain = Color(0xFF3F7CC4),
+    primary = Color(0xFF40464F),
+    secondary = Color(0xFF4F5561),
+    muted = Color(0xFF595F6B),
+    rain = Color(0xFF2B5F9E),
     isDark = false,
 )
 
 /** Sky: bright blue gradient, frosted glass tiles, white text. */
 val SkySlate = SlatePalette(
-    background = Color(0xFF2F78C8),
-    tile = Color(0x2EFFFFFF),
-    tileHighlight = Color(0x40FFFFFF),
+    background = Color(0xFF2563B4),
+    tile = Color(0x660A2346),
+    tileHighlight = Color(0x80102F57),
     primary = Color.White,
-    secondary = Color(0xE6FFFFFF),
-    muted = Color(0xC2FFFFFF),
+    secondary = Color(0xFFEAF2FA),
+    muted = Color(0xFFEAF4FF),
     rain = Color(0xFFFFF3B0),
     isDark = true,
-    backgroundBrush = Brush.verticalGradient(listOf(Color(0xFF2A6CC0), Color(0xFF3F8BD8), Color(0xFF6AACE6))),
-    glows = listOf(Glow(0.92f, 0.04f, 0.55f, Color(0x55FFF6D5))),
+    backgroundBrush = Brush.verticalGradient(listOf(Color(0xFF1F5AA8), Color(0xFF2563B4), Color(0xFF2A6CC0))),
+    glows = listOf(Glow(0.92f, 0.04f, 0.55f, Color(0x33FFF6D5))),
     curveColors = listOf(Color.White, Color(0xFFFFF3B0)),
     buttonBrush = SolidColor(Color.White),
-    onButton = Color(0xFF2A6CC0),
+    onButton = Color(0xFF1F5AA8),
     darkMap = false,
 )
 
@@ -104,9 +104,9 @@ val PastelSlate = SlatePalette(
     tile = Color.White,
     tileHighlight = Color(0xFFF1E9E1),
     primary = Color(0xFF2B2D42),
-    secondary = Color(0xFF5C5F77),
-    muted = Color(0xFF8E8FA3),
-    rain = Color(0xFF3F7FE8),
+    secondary = Color(0xFF484B63),
+    muted = Color(0xFF5D6076),
+    rain = Color(0xFF2B5FC7),
     isDark = false,
     heroBrush = Brush.linearGradient(listOf(Color(0xFFFFD6A5), Color(0xFFFFB3B0), Color(0xFFCDBBFF))),
     tileTints = listOf(
@@ -124,18 +124,18 @@ val AuroraSlate = SlatePalette(
     tile = Color(0x17FFFFFF),
     tileHighlight = Color(0x29FFFFFF),
     primary = Color.White,
-    secondary = Color(0xFFC6C9F0),
-    muted = Color(0xFF9195C9),
+    secondary = Color(0xFFD8DAF5),
+    muted = Color(0xFFB8BCE6),
     rain = Color(0xFF5EE1FF),
     isDark = true,
     backgroundBrush = Brush.verticalGradient(listOf(Color(0xFF2A1B5C), Color(0xFF1B1F4B), Color(0xFF141733))),
     glows = listOf(
-        Glow(0.95f, 0.02f, 0.75f, Color(0xB3FF8A65)),
-        Glow(0.0f, 0.28f, 0.85f, Color(0x997C4DFF)),
+        Glow(0.95f, 0.02f, 0.75f, Color(0x59FF8A65)),
+        Glow(0.0f, 0.28f, 0.85f, Color(0x4D7C4DFF)),
     ),
     curveColors = listOf(Color(0xFFFF8A65), Color(0xFFB388FF), Color(0xFF5EE1FF)),
     buttonBrush = Brush.horizontalGradient(listOf(Color(0xFFFF8A65), Color(0xFFB388FF))),
-    onButton = Color.White,
+    onButton = Color(0xFF2A1B5C),
 )
 
 /**
@@ -145,15 +145,15 @@ val AuroraSlate = SlatePalette(
 val NatureSlate = SlatePalette(
     background = Color(0xFF243049),
     tile = Color(0x5C0E1626),
-    tileHighlight = Color(0x2EFFFFFF),
+    tileHighlight = Color(0x590E1626),
     primary = Color.White,
     secondary = Color(0xE6FFFFFF),
-    muted = Color(0xBFFFFFFF),
-    rain = Color(0xFFA8DBFF),
+    muted = Color(0xFFDCE9F5),
+    rain = Color(0xFFC4E8FF),
     isDark = true,
-    backgroundBrush = Brush.verticalGradient(listOf(Color(0xFF1F2A44), Color(0xFF3A4C6B), Color(0xFF7E7F96))),
-    glows = listOf(Glow(0.85f, 0.55f, 0.7f, Color(0x66F2A66E))),
-    curveColors = listOf(Color(0xFFFFD7A8), Color.White, Color(0xFFA8DBFF)),
+    backgroundBrush = Brush.verticalGradient(listOf(Color(0xFF1F2A44), Color(0xFF3A4C6B), Color(0xFF556A8C))),
+    glows = listOf(Glow(0.85f, 0.55f, 0.7f, Color(0x33F2A66E))),
+    curveColors = listOf(Color(0xFFFFD7A8), Color.White, Color(0xFFC4E8FF)),
     buttonBrush = SolidColor(Color(0xF2FFFFFF)),
     onButton = Color(0xFF22304A),
     scenic = true,
@@ -194,15 +194,40 @@ fun Modifier.screenBackground(): Modifier {
     }
 }
 
+/** Complete Material scheme from the palette: no default (violet) role leaks into dialogs or buttons. */
 private fun SlatePalette.colorScheme() = if (isDark) {
     darkColorScheme(
-        background = background, surface = tile, surfaceVariant = tileHighlight, primary = primary,
-        onBackground = primary, onSurface = primary, onSurfaceVariant = secondary,
+        primary = primary, onPrimary = background,
+        primaryContainer = tileHighlight, onPrimaryContainer = primary,
+        secondary = secondary, onSecondary = background,
+        secondaryContainer = tile, onSecondaryContainer = primary,
+        tertiary = rain, onTertiary = background,
+        tertiaryContainer = tileHighlight, onTertiaryContainer = primary,
+        error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
+        background = background, onBackground = primary,
+        surface = tile, onSurface = primary,
+        surfaceVariant = tileHighlight, onSurfaceVariant = secondary,
+        surfaceTint = Color.Transparent,
+        outline = muted, outlineVariant = tileHighlight, scrim = Color.Black,
+        inverseSurface = primary, inverseOnSurface = background, inversePrimary = rain,
     )
 } else {
     lightColorScheme(
-        background = background, surface = tile, surfaceVariant = tileHighlight, primary = primary,
-        onBackground = primary, onSurface = primary, onSurfaceVariant = secondary,
+        primary = primary, onPrimary = background,
+        primaryContainer = tileHighlight, onPrimaryContainer = primary,
+        secondary = secondary, onSecondary = background,
+        secondaryContainer = tile, onSecondaryContainer = primary,
+        tertiary = rain, onTertiary = background,
+        tertiaryContainer = tileHighlight, onTertiaryContainer = primary,
+        error = Color(0xFFBA1A1A), onError = Color.White,
+        errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
+        background = background, onBackground = primary,
+        surface = tile, onSurface = primary,
+        surfaceVariant = tileHighlight, onSurfaceVariant = secondary,
+        surfaceTint = Color.Transparent,
+        outline = muted, outlineVariant = tileHighlight, scrim = Color.Black,
+        inverseSurface = primary, inverseOnSurface = background, inversePrimary = rain,
     )
 }
 

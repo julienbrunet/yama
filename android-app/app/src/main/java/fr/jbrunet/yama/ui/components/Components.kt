@@ -2,6 +2,7 @@ package fr.jbrunet.yama.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fr.jbrunet.yama.domain.WeatherCondition
 import fr.jbrunet.yama.ui.theme.Slate
@@ -46,15 +49,15 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text,
         color = Slate.Muted,
         style = MaterialTheme.typography.labelSmall,
-        modifier = modifier.padding(bottom = 10.dp, start = 2.dp),
+        modifier = modifier.semantics { heading() }.padding(bottom = 10.dp, start = 2.dp),
     )
 }
 
 /** Discreet round button, like the player controls of the mock-up. */
 @Composable
 fun RoundIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(Slate.Tile)) {
-        IconButton(onClick = onClick) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(Slate.Tile)) {
+        IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
             Icon(icon, description, tint = Slate.Primary, modifier = Modifier.size(20.dp))
         }
     }

@@ -15,6 +15,12 @@ import fr.jbrunet.yama.domain.WeatherCondition
 import fr.jbrunet.yama.ui.map.RainLevel
 import fr.jbrunet.yama.ui.theme.ThemeMode
 import fr.jbrunet.yama.ui.theme.ThemeStyle
+import android.text.format.DateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAccessor
 import java.util.Locale
@@ -131,3 +137,44 @@ val WeatherAlertHorizon.labelRes: Int
         WeatherAlertHorizon.TOMORROW -> R.string.alert_tomorrow
         WeatherAlertHorizon.NEXT_WEEK -> R.string.alert_next_week
     }
+
+/** Safe ISO parsing for display: a malformed cached/API value must never crash a screen. */
+fun parseLocalDateTimeOrNull(value: String?): LocalDateTime? =
+    value?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+
+fun parseLocalDateOrNull(value: String?): LocalDate? =
+    value?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+/**
+ * Local time respecting the device 12/24-hour setting (not only the language):
+ * "19:45" in 24-hour mode, "7:45 PM" in 12-hour mode.
+ */
+fun Context.formatLocalTime(time: LocalDateTime, locale: Locale = resources.configuration.locales[0]): String {
+    val pattern = if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"
+    return DateTimeFormatter.ofPattern(pattern, locale).format(time)
+}
+
+fun Context.formatLocalTime(time: LocalTime, locale: Locale = resources.configuration.locales[0]): String {
+    val pattern = if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"
+    return DateTimeFormatter.ofPattern(pattern, locale).format(time)
+}
+
+fun Context.formatIsoTime(value: String?, locale: Locale = resources.configuration.locales[0]): String =
+    parseLocalDateTimeOrNull(value)?.let { formatLocalTime(it, locale) }
+        ?: value?.substringAfter('T', value)?.take(5).orEmpty()
+
+/** Hour only, for hourly columns and widgets: "19:00" / "7 PM" (compact: "19" / "7 PM"). */
+fun Context.formatIsoHour(value: String?, compact: Boolean = false, locale: Locale = resources.configuration.locales[0]): String {
+    val time = parseLocalDateTimeOrNull(value) ?: return value?.substringAfter('T', value)?.take(2).orEmpty()
+    val pattern = when {
+        DateFormat.is24HourFormat(this) -> if (compact) "HH" else "HH:00"
+        else -> "h a"
+    }
+    return DateTimeFormatter.ofPattern(pattern, locale).format(time)
+}
+
+fun Context.formatInstantTime(
+    instant: Instant,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = resources.configuration.locales[0],
+): String = formatLocalTime(LocalDateTime.ofInstant(instant, zone), locale)

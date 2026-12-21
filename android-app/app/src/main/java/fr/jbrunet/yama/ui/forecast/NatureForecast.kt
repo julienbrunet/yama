@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -45,7 +46,12 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +68,8 @@ import fr.jbrunet.yama.domain.sunPosition
 import fr.jbrunet.yama.ui.components.SectionLabel
 import fr.jbrunet.yama.ui.components.TileShape
 import fr.jbrunet.yama.ui.components.icon
+import fr.jbrunet.yama.ui.currentLocale
+import fr.jbrunet.yama.ui.formatIsoTime
 import fr.jbrunet.yama.ui.labelRes
 import fr.jbrunet.yama.ui.theme.Slate
 import kotlin.math.PI
@@ -107,7 +115,7 @@ fun NatureForecastContent(
                         .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 28.dp),
                 ) {
                     Row(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenSettings).padding(vertical = 2.dp),
+                        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpenSettings).padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Outlined.Place, null, tint = Slate.Primary, modifier = Modifier.size(20.dp))
@@ -141,10 +149,16 @@ fun NatureForecastContent(
                         color = Slate.Primary,
                     )
                     Spacer(Modifier.height(4.dp))
+                    val minMaxDescription = if (today != null) {
+                        stringResource(R.string.accessibility_min_max, today.tempMax.roundToInt(), today.tempMin.roundToInt())
+                    } else null
                     Text(
                         "↑ ${today?.tempMax?.roundToInt() ?: "–"}°   ↓ ${today?.tempMin?.roundToInt() ?: "–"}°",
                         style = MaterialTheme.typography.titleMedium.copy(shadow = SoftShadow),
                         color = Slate.Secondary,
+                        modifier = if (minMaxDescription != null) {
+                            Modifier.semantics { contentDescription = minMaxDescription }
+                        } else Modifier,
                     )
                     // Failed update: tell how old the data is and why.
                     data.staleReason?.let {
@@ -172,7 +186,7 @@ fun NatureForecastContent(
                 if (today?.sunrise != null && today.sunset != null) {
                     Spacer(Modifier.height(24.dp))
                     SectionLabel(stringResource(R.string.section_sun))
-                    SunArc(sun, today.sunrise.substringAfter('T'), today.sunset.substringAfter('T'))
+                    SunArc(sun, LocalContext.current.formatIsoTime(today.sunrise, currentLocale()), LocalContext.current.formatIsoTime(today.sunset, currentLocale()))
                 }
 
                 Spacer(Modifier.height(24.dp))
@@ -202,8 +216,13 @@ private fun SunArc(sun: SunPosition, sunrise: String, sunset: String) {
     val track = Slate.TileHighlight
     val light = Slate.CurveColors.first()
     val primary = Slate.Primary
-    Column(Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).padding(horizontal = 20.dp, vertical = 14.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(70.dp)) {
+    val description = stringResource(R.string.accessibility_sun, sunrise, sunset)
+    Column(
+        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(70.dp).clearAndSetSemantics {}) {
             val left = Offset(size.width * 0.08f, size.height - 4.dp.toPx())
             val radiusX = size.width * 0.42f
             val radiusY = size.height - 10.dp.toPx()

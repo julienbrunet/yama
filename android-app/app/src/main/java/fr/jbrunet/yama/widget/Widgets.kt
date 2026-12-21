@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.layout.Alignment
@@ -13,6 +14,7 @@ import androidx.glance.action.Action
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -34,6 +36,16 @@ enum class WidgetKind { MINI, RAIN, DAY, TWELVE, WEEK, MAP }
  * and the theme chosen in the settings, then shows the requested variant.
  */
 abstract class MeteoWidget(private val kind: WidgetKind) : GlanceAppWidget() {
+
+    /** Responsive layouts: content adapts through LocalSize at these breakpoints. */
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        when (kind) {
+            WidgetKind.MINI -> setOf(DpSize(110.dp, 40.dp), DpSize(170.dp, 80.dp))
+            WidgetKind.RAIN -> setOf(DpSize(250.dp, 40.dp), DpSize(360.dp, 80.dp))
+            WidgetKind.DAY, WidgetKind.TWELVE -> setOf(DpSize(250.dp, 110.dp), DpSize(360.dp, 170.dp))
+            WidgetKind.WEEK, WidgetKind.MAP -> setOf(DpSize(250.dp, 180.dp), DpSize(360.dp, 250.dp))
+        },
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as MeteoApp

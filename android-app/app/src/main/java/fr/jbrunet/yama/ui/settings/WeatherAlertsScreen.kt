@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +67,7 @@ import fr.jbrunet.yama.ui.amountRes
 import fr.jbrunet.yama.ui.components.RoundIconButton
 import fr.jbrunet.yama.ui.components.TileShape
 import fr.jbrunet.yama.ui.currentLocale
+import fr.jbrunet.yama.ui.formatLocalTime
 import fr.jbrunet.yama.ui.labelRes
 import fr.jbrunet.yama.ui.theme.Slate
 import fr.jbrunet.yama.ui.theme.screenBackground
@@ -197,7 +200,7 @@ internal fun WeatherAlertsContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(
-                    Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.alert_edit)) { editing = rule.id }
+                    Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.alert_edit)) { editing = rule.id }
                         .padding(vertical = 12.dp, horizontal = 2.dp),
                 ) {
                     Text(type, color = Slate.Primary, style = MaterialTheme.typography.titleMedium)
@@ -320,10 +323,8 @@ private fun <T> AlertChoice(label: String, selected: T, choices: List<Pair<T, St
 private fun QuietHoursCard(quietHours: QuietHours, onChange: (QuietHours) -> Unit) {
     val context = LocalContext.current
     val locale = currentLocale()
-    fun format(minute: Int): String {
-        val time = java.time.LocalTime.of(minute / 60, minute % 60)
-        return DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(time)
-    }
+    fun format(minute: Int): String =
+        context.formatLocalTime(java.time.LocalTime.of(minute / 60, minute % 60), locale)
     fun pick(current: Int, apply: (Int) -> Unit) {
         TimePickerDialog(
             context,

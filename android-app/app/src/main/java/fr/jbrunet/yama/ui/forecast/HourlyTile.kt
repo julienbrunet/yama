@@ -1,12 +1,14 @@
 package fr.jbrunet.yama.ui.forecast
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,12 +28,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.jbrunet.yama.domain.HourlyForecast
+import fr.jbrunet.yama.R
 import fr.jbrunet.yama.domain.WeatherCondition
+import fr.jbrunet.yama.ui.currentLocale
+import fr.jbrunet.yama.ui.formatIsoHour
+import fr.jbrunet.yama.ui.formatIsoTime
 import fr.jbrunet.yama.ui.components.TileShape
 import fr.jbrunet.yama.ui.components.icon
 import fr.jbrunet.yama.ui.labelRes
@@ -45,9 +55,14 @@ private val CurveHeight = 34.dp
 @Composable
 fun HourlyTile(hours: List<HourlyForecast>) {
     if (hours.isEmpty()) return
+    val context = LocalContext.current
+    val locale = currentLocale()
     Column(Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).padding(vertical = 14.dp)) {
-        Column(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-            HourRow(hours) { Text(it.time.substringAfter('T'), color = Slate.Secondary, style = MaterialTheme.typography.labelSmall) }
+      Box(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+        // Visual rows are decorative for TalkBack: one merged node per hour (overlay below)
+        // reads time, condition, temperature and rain chance together, in order.
+        Column(Modifier.clearAndSetSemantics {}) {
+            HourRow(hours) { Text(context.formatIsoHour(it.time, locale = locale), color = Slate.Secondary, style = MaterialTheme.typography.labelSmall) }
             Spacer(Modifier.height(8.dp))
             HourRow(hours) {
                 val condition = WeatherCondition.fromWmo(it.weatherCode)
@@ -76,6 +91,21 @@ fun HourlyTile(hours: List<HourlyForecast>) {
                 }
             }
         }
+        Row(Modifier.width(ColumnWidth * hours.size).fillMaxHeight()) {
+            hours.forEach { hour ->
+                val condition = stringResource(WeatherCondition.fromWmo(hour.weatherCode).labelRes)
+                val description = stringResource(
+                    R.string.accessibility_hourly,
+                    context.formatIsoTime(hour.time, locale), condition,
+                    hour.temperature.roundToInt(), hour.precipitationProbability,
+                )
+                Box(
+                    Modifier.width(ColumnWidth).fillMaxHeight()
+                        .semantics { contentDescription = description },
+                )
+            }
+        }
+      }
     }
 }
 

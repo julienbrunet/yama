@@ -49,6 +49,7 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.appwidget.AndroidRemoteViews
 import java.time.LocalDate
 import java.time.format.TextStyle as JavaTextStyle
@@ -102,8 +103,8 @@ fun WeatherCondition.widgetIcon(): Int = when (this) {
 }
 
 @Composable
-private fun Icon(res: Int, color: ColorProvider, size: Dp) =
-    Image(ImageProvider(res), null, GlanceModifier.size(size), colorFilter = ColorFilter.tint(color))
+private fun Icon(res: Int, color: ColorProvider, size: Dp, description: String? = null) =
+    Image(ImageProvider(res), description, GlanceModifier.size(size), colorFilter = ColorFilter.tint(color))
 
 /** Common rounded background; tapping opens the app. Compact content, vertically centred. */
 @Composable
@@ -173,7 +174,7 @@ private fun CurrentBlock(data: LocalForecast, c: WidgetColors, big: Boolean) {
     val cur = data.forecast.current
     val condition = WeatherCondition.fromWmo(cur.weatherCode)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(condition.widgetIcon(), c.primary, if (big) 34.dp else 28.dp)
+        Icon(condition.widgetIcon(), c.primary, if (big) 34.dp else 28.dp, LocalContext.current.getString(condition.labelRes))
         Spacer(GlanceModifier.width(10.dp))
         Column {
             Text(
@@ -201,10 +202,11 @@ private fun CurrentBlock(data: LocalForecast, c: WidgetColors, big: Boolean) {
 /** Common header: current weather on the left, date + time on the right. */
 @Composable
 private fun Header(data: LocalForecast, c: WidgetColors) {
+    val narrow = LocalSize.current.width < 300.dp
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         CurrentBlock(data, c, big = true)
         Spacer(GlanceModifier.defaultWeight())
-        Clock(c)
+        if (narrow) Clock(c, timeSize = 22f, width = 76.dp) else Clock(c)
     }
 }
 
@@ -223,8 +225,10 @@ fun RainContent(data: LocalForecast, c: WidgetColors) {
             Spacer(GlanceModifier.height(6.dp))
             RainBars(data, c, maxHeight = 22)
         }
-        Spacer(GlanceModifier.width(8.dp))
-        Clock(c, timeSize = 22f, width = 72.dp)
+        if (LocalSize.current.width >= 300.dp) {
+            Spacer(GlanceModifier.width(8.dp))
+            Clock(c, timeSize = 22f, width = 72.dp)
+        }
     }
 }
 
@@ -249,13 +253,16 @@ private fun RainBars(data: LocalForecast, c: WidgetColors, maxHeight: Int) {
 /** An hourly column: hour, icon, temperature, chance of rain (bold text, text colours). */
 @Composable
 private fun HourColumn(h: HourlyForecast, c: WidgetColors, modifier: GlanceModifier, compact: Boolean) {
+    val context = LocalContext.current
+    val condition = WeatherCondition.fromWmo(h.weatherCode)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            h.time.substringAfter('T').take(2).let { if (compact) it else LocalContext.current.getString(R.string.widget_hour, it) },
+            context.formatWidgetHour(h.time, compact),
             style = TextStyle(color = c.secondary, fontSize = if (compact) 13.sp else 14.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
         )
         Spacer(GlanceModifier.height(2.dp))
-        Icon(WeatherCondition.fromWmo(h.weatherCode).widgetIcon(), c.primary, if (compact) 20.dp else 26.dp)
+        Icon(condition.widgetIcon(), c.primary, if (compact) 20.dp else 26.dp, context.getString(condition.labelRes))
         Spacer(GlanceModifier.height(2.dp))
         Text("${h.temperature.roundToInt()}°", style = TextStyle(color = c.primary, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Bold))
         Text(
@@ -268,11 +275,16 @@ private fun HourColumn(h: HourlyForecast, c: WidgetColors, modifier: GlanceModif
 /** Day (4 × 2): header + next 6 hours, compact. */
 @Composable
 fun DayContent(data: LocalForecast, c: WidgetColors) {
+    val count = when {
+        LocalSize.current.width < 260.dp -> 4
+        LocalSize.current.width < 330.dp -> 5
+        else -> 6
+    }
     Column(GlanceModifier.fillMaxWidth()) {
         Header(data, c)
         Spacer(GlanceModifier.height(6.dp))
         Row(GlanceModifier.fillMaxWidth()) {
-            data.forecast.hours.take(6).forEach { HourColumn(it, c, GlanceModifier.defaultWeight(), compact = false) }
+            data.forecast.hours.take(count).forEach { HourColumn(it, c, GlanceModifier.defaultWeight(), compact = false) }
         }
     }
 }
@@ -283,7 +295,7 @@ fun DayContent(data: LocalForecast, c: WidgetColors) {
  */
 @Composable
 fun TwelveHoursContent(data: LocalForecast, c: WidgetColors) {
-    val hours = data.forecast.hours.take(12)
+    val hours = data.forecast.hours.take(if (LocalSize.current.width < 300.dp) 6 else 12)
     Column(GlanceModifier.fillMaxWidth()) {
         Header(data, c)
         Spacer(GlanceModifier.height(6.dp))
@@ -304,7 +316,9 @@ fun WeekContent(data: LocalForecast, c: WidgetColors) {
     Column(GlanceModifier.fillMaxWidth()) {
         Header(data, c)
         Spacer(GlanceModifier.height(8.dp))
-        data.forecast.days.filter { it.date >= data.forecast.current.time.take(10) }.take(5).forEach { d ->
+        data.forecast.days.filter { it.date >= data.forecast.current.time.take(10) }
+            .take(when { LocalSize.current.height < 210.dp -> 3; LocalSize.current.height < 260.dp -> 4; else -> 5 })
+            .forEach { d ->
             Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     runCatching { LocalDate.parse(d.date) }.getOrNull()?.dayOfWeek
@@ -313,7 +327,7 @@ fun WeekContent(data: LocalForecast, c: WidgetColors) {
                     style = TextStyle(color = c.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     modifier = GlanceModifier.width(46.dp),
                 )
-                Icon(WeatherCondition.fromWmo(d.weatherCode).widgetIcon(), c.primary, 18.dp)
+                Icon(WeatherCondition.fromWmo(d.weatherCode).widgetIcon(), c.primary, 18.dp, LocalContext.current.getString(WeatherCondition.fromWmo(d.weatherCode).labelRes))
                 Spacer(GlanceModifier.defaultWeight())
                 if (d.precipitationSum > 0) {
                     Text(
@@ -372,7 +386,7 @@ private val widgetRainLegendBitmap by lazy {
 private fun WidgetRainLegend(c: WidgetColors) {
     Image(
         ImageProvider(widgetRainLegendBitmap),
-        contentDescription = null,
+        contentDescription = LocalContext.current.getString(R.string.accessibility_rain_legend),
         modifier = GlanceModifier.fillMaxWidth().height(6.dp),
         contentScale = ContentScale.FillBounds,
     )
@@ -391,5 +405,16 @@ private fun WidgetRainLegend(c: WidgetColors) {
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** Widget hour respecting the device 12/24-hour setting: "19h"/"19" or "7 PM". */
+private fun Context.formatWidgetHour(isoTime: String, compact: Boolean): String {
+    val hour = isoTime.substringAfter('T', isoTime).take(2).toIntOrNull() ?: return isoTime.take(2)
+    return if (android.text.format.DateFormat.is24HourFormat(this)) {
+        if (compact) "%02d".format(hour) else getString(R.string.widget_hour, "%02d".format(hour))
+    } else {
+        val h12 = if (hour % 12 == 0) 12 else hour % 12
+        "$h12 ${if (hour < 12) "AM" else "PM"}"
     }
 }

@@ -20,9 +20,11 @@ private val TWILIGHT: Duration = Duration.ofMinutes(45)
  * 7 h – 19 h is assumed.
  */
 fun sunPosition(time: String, sunrise: String?, sunset: String?): SunPosition {
-    val now = LocalDateTime.parse(time)
-    val rise = sunrise?.let(LocalDateTime::parse) ?: now.toLocalDate().atTime(LocalTime.of(7, 0))
-    val set = sunset?.let(LocalDateTime::parse) ?: now.toLocalDate().atTime(LocalTime.of(19, 0))
+    val now = runCatching { LocalDateTime.parse(time) }.getOrElse { LocalDateTime.now() }
+    val rise = sunrise?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        ?: now.toLocalDate().atTime(LocalTime.of(7, 0))
+    val set = sunset?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        ?: now.toLocalDate().atTime(LocalTime.of(19, 0))
     val day = Duration.between(rise, set).toMinutes().coerceAtLeast(1)
     val progress = Duration.between(rise, now).toMinutes().toFloat() / day
     val phase = when {
