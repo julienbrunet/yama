@@ -49,8 +49,16 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             null
         }
         if (!app.weatherAlerts.check(settings.weatherAlerts, settings.quietHours)) failed = true
-        if (result != null && Widgets.hasMapWidget(applicationContext)) {
-            runCatching { renderMapWidget(app, result.place) }
+        if (result != null) {
+            for (widgetId in Widgets.mapWidgetIds(applicationContext)) {
+                try {
+                    renderMapWidget(app, result.place, widgetId)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed = true
+                }
+            }
         }
         Widgets.updateAll(applicationContext)
 
@@ -78,13 +86,13 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
      * Map widget image: current rain over ≈ 50 km around the place, in the widget's format.
      * With AROME-PI: on every run (15 min, 1-2 requests); without a key, Open-Meteo every 30 min.
      */
-    private suspend fun renderMapWidget(app: MeteoApp, place: Place) {
+    private suspend fun renderMapWidget(app: MeteoApp, place: Place, appWidgetId: Int) {
         val prefs = applicationContext.getSharedPreferences("widget_map", Context.MODE_PRIVATE)
         val settings = app.settings.current()
         val nowMs = System.currentTimeMillis()
         val allowOpenMeteo = nowMs - prefs.getLong("last_open_meteo", 0) > TimeUnit.MINUTES.toMillis(29)
 
-        val (width, height) = Widgets.mapWidgetSizePx(applicationContext)
+        val (width, height) = Widgets.mapWidgetSizePx(applicationContext, appWidgetId)
         val z = WidgetMapRenderer.zoomFor(place.latitude, height)
         val grid = RainMapRepository.gridFor(WidgetMapRenderer.bounds(place.latitude, place.longitude, width, height, z))
         val frame = app.rainMapRepository.currentFrame(grid, allowOpenMeteo)
@@ -119,7 +127,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         } else {
             applicationContext.getString(R.string.widget_map_caption_no_rain, place.name, updated)
         }
-        WidgetMapStore.write(applicationContext, bitmap, label)
+        WidgetMapStore.write(applicationContext, appWidgetId, bitmap, label)
     }
 
     companion object {

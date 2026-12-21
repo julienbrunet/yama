@@ -159,6 +159,8 @@
     <string name="stage_preparing">Preparing images</string>
 
     <!-- Widgets -->
+    <string name="widget_updated">updated %1$s</string>
+    <string name="widget_stale">Data may be outdated</string>
     <string name="widget_empty">Open the app to load the weather</string>
     <string name="widget_raining">Raining</string>
     <string name="widget_rain_in">Rain in %1$d min</string>

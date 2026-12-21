@@ -2,6 +2,8 @@ package fr.jbrunet.yama.domain
 
 data class Forecast(
     val current: CurrentWeather,
+    /** IANA time zone of the place (Open-Meteo "timezone=auto"). */
+    val timezone: String = "GMT",
     val nextPrecipitation: List<PrecipitationStep>,
     /** Next 24 h, hour by hour (from the current hour). */
     val hours: List<HourlyForecast> = emptyList(),
@@ -40,3 +42,12 @@ data class HourlyForecast(
     val precipitationProbability: Int,
     val weatherCode: Int,
 )
+
+
+/** The daily entry for the forecast's own current date, never an assumed first entry. */
+val Forecast.today: DailyForecast?
+    get() = days.firstOrNull { it.date == current.time.take(10) }
+
+/** Today, or the next available day (sunrise/sunset for a stale forecast). */
+val Forecast.todayOrNext: DailyForecast?
+    get() = today ?: days.firstOrNull { it.date > current.time.take(10) } ?: days.lastOrNull()

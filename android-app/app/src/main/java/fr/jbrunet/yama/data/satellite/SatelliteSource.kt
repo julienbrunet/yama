@@ -22,7 +22,7 @@ data class MercatorBox(val minX: Double, val minY: Double, val maxX: Double, val
     companion object {
         const val HALF = 20_037_508.34
         fun x(lon: Double) = lon * HALF / 180
-        fun y(lat: Double) = ln(tan((90 + lat) * PI / 360)) / (PI / 180) * HALF / 180
+        fun y(lat: Double) = ln(tan((90 + lat.coerceIn(-85.05, 85.05)) * PI / 360)) / (PI / 180) * HALF / 180
 
         /** ± [halfKm] km square around a point (at Mercator scale). */
         fun around(lat: Double, lon: Double, halfKm: Double): MercatorBox {
@@ -39,19 +39,24 @@ data class MercatorBox(val minX: Double, val minY: Double, val maxX: Double, val
  * turned into a white veil whose opacity follows that brightness (ground = transparent).
  */
 class SatelliteSource(private val client: OkHttpClient = fr.jbrunet.yama.data.remote.Network.uncachedClient) {
-    private val cache = LruCache<String, Bitmap>(24)
+    // Bounded in bytes (≈ 8 MB), not in number of bitmaps.
+    private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
 
     /** Image already downloaded (or null), without a network call. */
-    fun cached(box: MercatorBox, time: Long): Bitmap? = cache.get(key(box, slot(time)))
+    fun cached(box: MercatorBox, time: Long, width: Int = 640, height: Int = 640): Bitmap? = cache.get(key(box, slot(time), width, height))
 
     /** Cloud veil at [time] (unix s, rounded to the available quarter hour) over [box]. */
     suspend fun clouds(box: MercatorBox, time: Long, width: Int = 640, height: Int = 640): Bitmap? = withContext(Dispatchers.IO) {
+        val w = width.coerceIn(1, 1024)
+        val h = height.coerceIn(1, 1024)
         val t = slot(time)
-        val k = key(box, t)
+        val k = key(box, t, w, h)
         cache.get(k)?.let { return@withContext it }
         val url = "$WMS?service=WMS&version=1.3.0&request=GetMap&layers=msg_fes:ir108&styles=" +
             "&crs=EPSG:3857&bbox=${f(box.minX)},${f(box.minY)},${f(box.maxX)},${f(box.maxY)}" +
-            "&width=$width&height=$height&format=image/png&time=${ISO.format(Instant.ofEpochSecond(t))}"
+            "&width=$w&height=$h&format=image/png&time=${ISO.format(Instant.ofEpochSecond(t))}"
         runCatchingCancellable {
             client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
@@ -69,7 +74,9 @@ class SatelliteSource(private val client: OkHttpClient = fr.jbrunet.yama.data.re
 
         private val ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)
         private fun f(v: Double) = "%.0f".format(Locale.ROOT, v)
-        private fun key(box: MercatorBox, t: Long) = "${box.minX.toLong()}_${box.minY.toLong()}_$t"
+        // Full extent + size: a different box or resolution is a different image.
+        private fun key(box: MercatorBox, t: Long, width: Int, height: Int) =
+            "${box.minX.toLong()}_${box.minY.toLong()}_${box.maxX.toLong()}_${box.maxY.toLong()}_${width}x${height}_$t"
 
         /** Available imaging quarter hour closest to [time]. */
         fun slot(time: Long, now: Long = System.currentTimeMillis() / 1000): Long =

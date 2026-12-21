@@ -46,7 +46,7 @@ abstract class MeteoWidget(private val kind: WidgetKind) : GlanceAppWidget() {
         // Settings specific to THIS widget (background, text colour).
         val style = WidgetConfigStore.read(context, GlanceAppWidgetManager(context).getAppWidgetId(id))
         val colors = WidgetColors(if (dark) DarkSlate else LightSlate, style)
-        val map = if (kind == WidgetKind.MAP) WidgetMapStore.read(context) else null
+        val map = if (kind == WidgetKind.MAP) WidgetMapStore.read(context, GlanceAppWidgetManager(context).getAppWidgetId(id)) else null
         val open = openAction(context, kind)
         provideContent {
             val oneLine = kind == WidgetKind.MINI || kind == WidgetKind.RAIN
@@ -83,6 +83,7 @@ abstract class MeteoWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         WidgetConfigStore.delete(context, appWidgetIds)
+        WidgetMapStore.delete(context, appWidgetIds)
     }
 
     /** System wake-up (≈ 30 min, even in doze): starts a refresh if the periodic work is late. */
@@ -115,20 +116,36 @@ private fun openAction(context: Context, kind: WidgetKind): Action =
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
     )
 
-/** Map widget image, recomputed by [RefreshWorker] (≈ every 30 min). */
+/**
+ * Map widget image, recomputed by [RefreshWorker] (≈ every 30 min).
+ * One image + label per widget instance (each has its own size); writes are atomic
+ * (temporary file unique to the instance, then rename).
+ */
 object WidgetMapStore {
-    private fun file(context: Context) = File(context.filesDir, "widget_map.png")
+    private fun file(context: Context, appWidgetId: Int) = File(context.filesDir, "widget_map_$appWidgetId.png")
+    private fun legacyFile(context: Context) = File(context.filesDir, "widget_map.png")
     private fun prefs(context: Context) = context.getSharedPreferences("widget_map", Context.MODE_PRIVATE)
 
-    fun read(context: Context) = file(context).takeIf { it.exists() }?.let { f ->
-        BitmapFactory.decodeFile(f.path)?.let { it to prefs(context).getString("label", null) }
+    fun read(context: Context, appWidgetId: Int): Pair<Bitmap, String?>? {
+        val own = file(context, appWidgetId)
+        val source = if (own.exists()) own else legacyFile(context).takeIf { it.exists() } ?: return null
+        val label = prefs(context).getString("label_$appWidgetId", null) ?: prefs(context).getString("label", null)
+        return BitmapFactory.decodeFile(source.path)?.let { it to label }
     }
 
-    fun write(context: Context, bitmap: Bitmap, label: String) {
-        val tmp = File(file(context).path + ".tmp")
+    fun write(context: Context, appWidgetId: Int, bitmap: Bitmap, label: String) {
+        val target = file(context, appWidgetId)
+        val tmp = File(target.path + ".tmp")
         tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        tmp.replace(file(context))
-        prefs(context).edit().putString("label", label).apply()
+        tmp.replace(target)
+        prefs(context).edit().putString("label_$appWidgetId", label).apply()
+    }
+
+    fun delete(context: Context, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { id ->
+            file(context, id).delete()
+            prefs(context).edit().remove("label_$id").apply()
+        }
     }
 }
 
@@ -147,11 +164,15 @@ object Widgets {
      * Size in pixels of the map widget image, from the actual size of the (first) placed widget,
      * capped at 720 px (widget memory limit).
      */
-    suspend fun mapWidgetSizePx(context: Context): Pair<Int, Int> {
+    /** App widget ids of every placed map widget. */
+    suspend fun mapWidgetIds(context: Context): List<Int> {
         val manager = GlanceAppWidgetManager(context)
-        val id = manager.getGlanceIds(MapWidget::class.java).firstOrNull()
-        val options = id?.let {
-            AppWidgetManager.getInstance(context).getAppWidgetOptions(manager.getAppWidgetId(it))
+        return manager.getGlanceIds(MapWidget::class.java).map { manager.getAppWidgetId(it) }
+    }
+
+    suspend fun mapWidgetSizePx(context: Context, appWidgetId: Int? = null): Pair<Int, Int> {
+        val options = appWidgetId?.let {
+            AppWidgetManager.getInstance(context).getAppWidgetOptions(it)
         }
         val portrait = context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         // In portrait: minimum width and maximum height. Subtract the padding, caption and legend.
@@ -177,7 +198,13 @@ object Widgets {
         WorkManager.getInstance(context).enqueueUniqueWork(
             "refresh-now",
             if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<RefreshWorker>().build(),
+            OneTimeWorkRequestBuilder<RefreshWorker>()
+                .setConstraints(
+                    androidx.work.Constraints.Builder()
+                        .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build(),
+                )
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 1, java.util.concurrent.TimeUnit.MINUTES)
+                .build(),
         )
     }
 }

@@ -147,6 +147,8 @@
     <string name="stage_preparing">Préparation des images</string>
 
     <!-- Widgets -->
+    <string name="widget_updated">maj %1$s</string>
+    <string name="widget_stale">Données peut-être périmées</string>
     <string name="widget_empty">Ouvrez l\'application pour charger la météo</string>
     <string name="widget_raining">Il pleut</string>
     <string name="widget_rain_in">Pluie dans %1$d min</string>
