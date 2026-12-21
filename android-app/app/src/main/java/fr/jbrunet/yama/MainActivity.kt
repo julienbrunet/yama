@@ -46,9 +46,11 @@ class MainActivity : ComponentActivity() {
     private val requestedPlace = androidx.compose.runtime.mutableStateOf<fr.jbrunet.yama.domain.Place?>(null)
 
     private fun readRequest(intent: android.content.Intent?) {
-        readRequest(intent)
+        requestedScreen.value = intent?.getStringExtra(EXTRA_SCREEN)
         val name = intent?.getStringExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_NAME)
-        requestedPlace.value = if (name != null && intent.hasExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_LAT)) {
+        requestedPlace.value = if (intent != null && name != null &&
+            intent.hasExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_LAT)
+        ) {
             fr.jbrunet.yama.domain.Place(
                 name,
                 intent.getDoubleExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_LAT, 0.0),
