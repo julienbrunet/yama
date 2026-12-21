@@ -7,7 +7,7 @@ All conversation with the user happens **in French**. The app and its documentat
 ## Repository layout
 - `android-app/` — Android app (Kotlin, Jetpack Compose, Retrofit + kotlinx.serialization). Architecture: `android-app/ARCHITECTURE.md` (weather sources, roadmap).
 - `site/` — static presentation website (plain HTML/CSS, no dependency), deployed on GitHub Pages.
-- `.github/workflows/android.yml` — CI: tests, screenshots, release APK, GitHub Release.
+- `.github/workflows/android.yml` — CI: lint, tests, screenshots (recorded; verifyRoborazziDebug as a non-blocking signal until committed captures are refreshed), release APK + sha256, GitHub Release. Merging never republishes an existing tag (guard in CI).
 - `.github/workflows/pages.yml` — deploys `site/` to GitHub Pages.
 - `.github/workflows/security.yml` — free analyses built into GitHub (Security tab): CodeQL (Kotlin compiled in release + workflows), Gradle dependency graph (`releaseRuntimeClasspath`, feeds Dependabot alerts; generated read-only, uploaded by a separate job), dependency review on PRs. Badges at the top of `README.md`.
 
