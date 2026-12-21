@@ -319,9 +319,10 @@ private fun <T> AlertChoice(label: String, selected: T, choices: List<Pair<T, St
 @Composable
 private fun QuietHoursCard(quietHours: QuietHours, onChange: (QuietHours) -> Unit) {
     val context = LocalContext.current
+    val locale = currentLocale()
     fun format(minute: Int): String {
         val time = java.time.LocalTime.of(minute / 60, minute % 60)
-        return DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(currentLocale()).format(time)
+        return DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(time)
     }
     fun pick(current: Int, apply: (Int) -> Unit) {
         TimePickerDialog(

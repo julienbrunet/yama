@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as MeteoApp
-        requestedScreen.value = intent?.getStringExtra(EXTRA_SCREEN)
+        readRequest(intent)
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val mode = settings?.theme ?: ThemeMode.SYSTEM
