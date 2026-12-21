@@ -4,9 +4,9 @@ import fr.jbrunet.yama.data.remote.GeocodingApi
 import fr.jbrunet.yama.data.remote.GeocodingDto
 import fr.jbrunet.yama.domain.Place
 
+/** [language]: app language (not the system one) for geocoding results. */
 class PlaceRepository(
     private val api: GeocodingApi,
-    /** App language (not the system one) for geocoding results. */
     private val language: () -> String = { java.util.Locale.getDefault().language },
 ) {
 
