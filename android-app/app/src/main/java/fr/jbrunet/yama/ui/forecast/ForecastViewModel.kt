@@ -1,5 +1,7 @@
 package fr.jbrunet.yama.ui.forecast
 
+import fr.jbrunet.yama.domain.runCatchingCancellable
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -53,18 +55,31 @@ class ForecastViewModel(
         updates.checkIfDue()
     }
 
+    private var refreshJob: kotlinx.coroutines.Job? = null
+    private var refreshGeneration = 0
+
     fun refresh() {
+        // A new refresh supersedes the previous one: an older place must never
+        // overwrite the state of the place the user just selected.
+        refreshJob?.cancel()
+        retryJob?.cancel()
+        val generation = ++refreshGeneration
         if (_state.value is ForecastUiState.Error) _state.value = ForecastUiState.Loading
         _refreshing.value = _state.value is ForecastUiState.Success
-        viewModelScope.launch {
-            _state.value = runCatching { repository.load() }.fold(
-                onSuccess = { ForecastUiState.Success(it) },
-                onFailure = { (_state.value as? ForecastUiState.Success) ?: ForecastUiState.Error(it.staleReason()) },
-            )
-            _refreshing.value = false
-            scheduleRetry()
-            // Widgets show the new forecast right away.
-            (_state.value as? ForecastUiState.Success)?.takeIf { it.data.staleReason == null }?.let { onRefreshed() }
+        refreshJob = viewModelScope.launch {
+            try {
+                val result = runCatchingCancellable { repository.load() }
+                if (generation != refreshGeneration) return@launch
+                _state.value = result.fold(
+                    onSuccess = { ForecastUiState.Success(it) },
+                    onFailure = { (_state.value as? ForecastUiState.Success) ?: ForecastUiState.Error(it.staleReason()) },
+                )
+                scheduleRetry()
+                // Widgets show the new forecast right away.
+                (_state.value as? ForecastUiState.Success)?.takeIf { it.data.staleReason == null }?.let { onRefreshed() }
+            } finally {
+                if (generation == refreshGeneration) _refreshing.value = false
+            }
         }
     }
 

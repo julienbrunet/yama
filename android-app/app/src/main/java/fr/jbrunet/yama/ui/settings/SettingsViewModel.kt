@@ -1,5 +1,7 @@
 package fr.jbrunet.yama.ui.settings
 
+import fr.jbrunet.yama.domain.runCatchingCancellable
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -58,7 +60,7 @@ class SettingsViewModel(
             return@launch
         }
         _aromeStatus.value = UiText(R.string.checking)
-        _aromeStatus.value = runCatching { arome.latestLayer(AromePiSource.normalizeKey(key), fresh = true) }.fold(
+        _aromeStatus.value = runCatchingCancellable { arome.latestLayer(AromePiSource.normalizeKey(key), fresh = true) }.fold(
             onSuccess = {
                 store.setAromeApiKey(key)
                 val run = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")
@@ -106,7 +108,7 @@ class SettingsViewModel(
         searchJob = viewModelScope.launch {
             delay(350) // debounce while typing
             _search.value = _search.value.copy(loading = true)
-            _search.value = runCatching { places.search(query) }.fold(
+            _search.value = runCatchingCancellable { places.search(query) }.fold(
                 onSuccess = { SearchState(query, it, error = if (it.isEmpty()) UiText(R.string.no_city_found) else null) },
                 onFailure = { SearchState(query, error = UiText(R.string.search_failed)) },
             )
@@ -153,7 +155,7 @@ class SettingsViewModel(
 
     fun checkUpdate() = viewModelScope.launch {
         _updateStatus.value = UiText(R.string.update_searching)
-        _updateStatus.value = runCatching { updates.check() }.fold(
+        _updateStatus.value = runCatchingCancellable { updates.check() }.fold(
             onSuccess = {
                 if (it == null) UiText(R.string.update_latest)
                 else UiText(R.string.update_found, it.version.toString())

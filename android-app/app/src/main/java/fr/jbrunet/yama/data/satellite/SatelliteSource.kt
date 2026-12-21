@@ -1,5 +1,7 @@
 package fr.jbrunet.yama.data.satellite
 
+import fr.jbrunet.yama.domain.runCatchingCancellable
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -50,7 +52,7 @@ class SatelliteSource(private val client: OkHttpClient = fr.jbrunet.yama.data.re
         val url = "$WMS?service=WMS&version=1.3.0&request=GetMap&layers=msg_fes:ir108&styles=" +
             "&crs=EPSG:3857&bbox=${f(box.minX)},${f(box.minY)},${f(box.maxX)},${f(box.maxY)}" +
             "&width=$width&height=$height&format=image/png&time=${ISO.format(Instant.ofEpochSecond(t))}"
-        runCatching {
+        runCatchingCancellable {
             client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 val bytes = r.body?.bytes() ?: return@use null
