@@ -2,6 +2,7 @@ package fr.jbrunet.yama.ui.map
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +53,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -65,6 +72,8 @@ import fr.jbrunet.yama.domain.Place
 import fr.jbrunet.yama.domain.RainMap
 import fr.jbrunet.yama.ui.components.RoundIconButton
 import fr.jbrunet.yama.ui.components.TileShape
+import fr.jbrunet.yama.ui.currentLocale
+import fr.jbrunet.yama.ui.formatInstantTime
 import fr.jbrunet.yama.ui.labelRes
 import fr.jbrunet.yama.ui.theme.Slate
 import fr.jbrunet.yama.ui.theme.screenBackground
@@ -73,10 +82,8 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-private val HourFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun MapScreen(viewModel: MapViewModel, place: Place?, onBack: () -> Unit) {
@@ -151,15 +158,21 @@ fun MapContent(
             }
         }
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.End) {
-            Text(
-                stringResource(R.string.map_attribution),
-                Modifier.padding(end = 16.dp).clip(RoundedCornerShape(4.dp))
-                    .background(Slate.Background.copy(alpha = 0.9f))
-                    .clickable { uriHandler.openUri("https://www.openstreetmap.org/copyright") }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                color = Slate.Secondary,
-                style = MaterialTheme.typography.labelSmall,
-            )
+            Box(
+                Modifier.height(48.dp)
+                    .clickable(role = Role.Button) { uriHandler.openUri("https://www.openstreetmap.org/copyright") }
+                    .padding(end = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(
+                    stringResource(R.string.map_attribution),
+                    Modifier.clip(RoundedCornerShape(4.dp))
+                        .background(Slate.Background.copy(alpha = 0.9f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = Slate.Secondary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
             Timeline(state, onSelect, onTogglePlay, onSelectHorizon, Modifier, windShown = windFrame != null)
         }
     }
@@ -299,7 +312,11 @@ private fun Timeline(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    frame?.let { HourFormat.format(Instant.ofEpochSecond(state.blend?.time(it) ?: it.time).atZone(ZoneId.systemDefault())) } ?: "--:--",
+                    frame?.let {
+                        LocalContext.current.formatInstantTime(
+                            Instant.ofEpochSecond(state.blend?.time(it) ?: it.time), ZoneId.systemDefault(), currentLocale(),
+                        )
+                    } ?: "--:--",
                     color = Slate.Primary,
                     style = MaterialTheme.typography.headlineLarge,
                 )
@@ -339,7 +356,17 @@ private fun Timeline(
             }
         }
         if (state.lastIndex > 0) {
+            val sliderTime = frame?.let {
+                LocalContext.current.formatInstantTime(
+                    Instant.ofEpochSecond(state.blend?.time(it) ?: it.time), ZoneId.systemDefault(), currentLocale(),
+                )
+            } ?: "--:--"
+            val sliderLabel = stringResource(R.string.accessibility_map_time)
             Slider(
+                modifier = Modifier.semantics {
+                    contentDescription = sliderLabel
+                    stateDescription = sliderTime
+                },
                 value = state.index + (state.blend?.t ?: 0f),
                 onValueChange = { onSelect(it.roundToInt()) },
                 valueRange = 0f..state.lastIndex.toFloat(),
@@ -378,7 +405,11 @@ private fun horizonLabel(minutes: Int): String = when {
 /** Wind legend: speed levels (km/h) of the arrows. */
 @Composable
 private fun WindScale() {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val description = stringResource(R.string.accessibility_wind_legend)
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         WindLevel.entries.forEach { level ->
             Column(Modifier.weight(1f)) {
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(level.color)))
@@ -394,6 +425,8 @@ private fun WindScale() {
 /** Intensity gradient shared by radar and forecast. */
 @Composable
 private fun Legend() {
+    val description = stringResource(R.string.accessibility_rain_legend)
+    Column(Modifier.clearAndSetSemantics { contentDescription = description }) {
     Box(
         Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
             .background(Brush.horizontalGradient(RainLevel.entries.map { Color(it.color) })),
@@ -412,6 +445,7 @@ private fun Legend() {
             }
         }
     }
+    }
 }
 
 /** “Updated at HH:mm” pill: tapping it forces a reload. */
@@ -419,9 +453,11 @@ private fun Legend() {
 private fun RefreshPill(loadedAt: Long, refreshing: Boolean, onRefresh: () -> Unit, progress: LoadProgress? = null) {
     Row(
         Modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .background(Slate.Background.copy(alpha = 0.92f))
-            .clickable(enabled = !refreshing, onClick = onRefresh)
+            .semantics(mergeDescendants = true) {}
+            .clickable(enabled = !refreshing, role = Role.Button, onClick = onRefresh)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -433,7 +469,7 @@ private fun RefreshPill(loadedAt: Long, refreshing: Boolean, onRefresh: () -> Un
         Spacer(Modifier.width(8.dp))
         Text(
             if (refreshing) progress?.let { progressText(it) } ?: stringResource(R.string.map_updating)
-            else stringResource(R.string.map_updated_at, HourFormat.format(Instant.ofEpochMilli(loadedAt).atZone(ZoneId.systemDefault()))),
+            else stringResource(R.string.map_updated_at, LocalContext.current.formatInstantTime(Instant.ofEpochMilli(loadedAt), ZoneId.systemDefault(), currentLocale())),
             color = Slate.Secondary,
             style = MaterialTheme.typography.labelSmall,
         )
@@ -474,9 +510,9 @@ fun LoadingSteps(progress: LoadProgress?) {
 @Composable
 private fun WindButton(visible: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (visible) Slate.Rain else Slate.Tile)
-            .clickable(onClick = onClick),
+            .toggleable(value = visible, role = Role.Switch, onValueChange = { onClick() }),
         Alignment.Center,
     ) {
         Icon(
@@ -493,6 +529,7 @@ private fun WindButton(visible: Boolean, onClick: () -> Unit) {
 private fun WindLegend(wind: WindUiState) {
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Slate.Background.copy(alpha = 0.92f))
+            .semantics(mergeDescendants = true) {}
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

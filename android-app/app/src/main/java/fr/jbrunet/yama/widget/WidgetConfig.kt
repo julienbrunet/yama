@@ -89,7 +89,7 @@ object WidgetConfigStore {
  */
 internal object WidgetTextPalettes {
     val light = Triple(Color(0xFFFFFFFF), Color(0xFFE8EAEE), Color(0xFFC7CBD3))
-    val dark = Triple(Color(0xFF2B2F38), Color(0xFF4A505C), Color(0xFF6E7480))
+    val dark = Triple(Color(0xFF2B2F38), Color(0xFF4A505C), Color(0xFF595F6B))
     val lightRain = Color(0xFFA9C8EC)
-    val darkRain = Color(0xFF2F6DB5)
+    val darkRain = Color(0xFF2B5F9E)
 }

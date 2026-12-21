@@ -120,7 +120,7 @@
     <string name="update_latest">You have the latest version</string>
     <string name="update_found">Version %1$s available: see the banner on the home screen</string>
     <string name="update_check_failed">Check failed (network)</string>
-    <string name="settings_footer">No ads, no tracking. Data from Open-Meteo, Météo-France (AROME-PI) and RainViewer, map © OpenStreetMap contributors.</string>
+    <string name="settings_footer">No ads, no tracking. Data from Open-Meteo, Météo-France (AROME-PI), RainViewer and EUMETSAT, map © OpenStreetMap contributors.</string>
 
     <!-- Rain map -->
     <string name="map_unavailable">Map unavailable</string>
@@ -246,4 +246,18 @@
     <string name="alert_toggle">Enable %1$s alert</string>
     <string name="alert_save">Save</string>
     <string name="alert_cancel">Cancel</string>
+    <!-- Accessibility descriptions (TalkBack) -->
+    <string name="accessibility_current_weather">%1$s, %2$d degrees</string>
+    <string name="accessibility_tile">%1$s: %2$s</string>
+    <string name="accessibility_hourly">%1$s, %2$s, %3$d degrees, %4$d percent chance of rain</string>
+    <string name="accessibility_day">%1$s, %2$s, low %3$d degrees, high %4$d degrees</string>
+    <string name="accessibility_day_rain">%1$s, %2$s, low %3$d degrees, high %4$d degrees, %5$s millimetres of rain</string>
+    <string name="accessibility_min_max">High %1$d degrees, low %2$d degrees</string>
+    <string name="accessibility_sun">Sunrise at %1$s, sunset at %2$s</string>
+    <string name="accessibility_map_time">Map time</string>
+    <string name="accessibility_rain_legend">Rain intensity from light to intense</string>
+    <string name="accessibility_wind_legend">Wind speed in kilometres per hour</string>
+    <string name="accessibility_widget_preview">Widget preview</string>
+    <string name="location_permission_denied">Location permission is off, so YAMA cannot show the weather where you are. You can allow it in the app settings, or choose a saved place.</string>
+    <string name="action_open_app_settings">Open app settings</string>
 </resources>

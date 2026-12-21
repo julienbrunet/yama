@@ -4,6 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +56,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +64,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.jbrunet.yama.R
@@ -83,11 +90,42 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenWeath
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val aromeStatus by viewModel.aromeStatus.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    var locationDenied by remember { mutableStateOf(false) }
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result -> if (result.values.any { it }) viewModel.chooseCurrentLocation() }
+    ) { result ->
+        if (result.values.any { it }) {
+            locationDenied = false
+            viewModel.chooseCurrentLocation()
+            onBack()
+        } else {
+            // Stay in Settings and explain, instead of leaving before the answer.
+            locationDenied = true
+        }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (viewModel.hasLocationPermission()) locationDenied = false
+        onPauseOrDispose { }
+    }
 
     val hasLocationPermission = viewModel.hasLocationPermission()
+    fun openAppSettings() {
+        context.startActivity(
+            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.fromParts("package", context.packageName, null)),
+        )
+    }
+    fun permanentlyDenied(): Boolean {
+        val activity = context as? android.app.Activity ?: return false
+        val asked = context.getSharedPreferences("permissions", android.content.Context.MODE_PRIVATE)
+        return LocationProvider.PERMISSIONS.all { permission ->
+            asked.getBoolean(permission, false) &&
+                androidx.core.content.ContextCompat.checkSelfPermission(context, permission) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                !activity.shouldShowRequestPermissionRationale(permission)
+        }
+    }
     SettingsContent(
         settings = settings,
         search = search,
@@ -97,10 +135,21 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenWeath
         onQueryChange = viewModel::onQueryChange,
         onChoose = { viewModel.choose(it); onBack() },
         onChooseCurrentLocation = {
-            if (hasLocationPermission) viewModel.chooseCurrentLocation()
-            else locationPermission.launch(LocationProvider.PERMISSIONS)
-            onBack()
+            when {
+                hasLocationPermission -> {
+                    viewModel.chooseCurrentLocation()
+                    onBack()
+                }
+                permanentlyDenied() -> locationDenied = true
+                else -> {
+                    val asked = context.getSharedPreferences("permissions", android.content.Context.MODE_PRIVATE)
+                    LocationProvider.PERMISSIONS.forEach { asked.edit().putBoolean(it, true).apply() }
+                    locationPermission.launch(LocationProvider.PERMISSIONS)
+                }
+            }
         },
+        locationPermissionDenied = locationDenied,
+        onOpenAppSettings = ::openAppSettings,
         onRemove = viewModel::remove,
         onOpenWeatherAlerts = onOpenWeatherAlerts,
         onAutoUpdate = viewModel::setAutoUpdate,
@@ -123,6 +172,8 @@ fun SettingsContent(
     onQueryChange: (String) -> Unit = {},
     onChoose: (Place) -> Unit = {},
     onChooseCurrentLocation: () -> Unit = {},
+    locationPermissionDenied: Boolean = false,
+    onOpenAppSettings: () -> Unit = {},
     onRemove: (Place) -> Unit = {},
     onOpenWeatherAlerts: () -> Unit = {},
     onAutoUpdate: (Boolean) -> Unit = {},
@@ -149,6 +200,7 @@ fun SettingsContent(
         Spacer(Modifier.height(28.dp))
         SectionLabel(stringResource(R.string.section_home_place))
         Card {
+          Column(Modifier.selectableGroup()) {
             PlaceRow(
                 icon = Icons.Outlined.MyLocation,
                 title = stringResource(R.string.my_location),
@@ -166,6 +218,20 @@ fun SettingsContent(
                     onClick = { onChoose(place) },
                     onRemove = { onRemove(place) },
                 )
+            }
+          }
+        }
+
+        if (locationPermissionDenied) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.location_permission_denied),
+                color = Slate.Secondary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onOpenAppSettings) {
+                Text(stringResource(R.string.action_open_app_settings), color = Slate.Primary)
             }
         }
 
@@ -200,7 +266,7 @@ fun SettingsContent(
             Card {
                 search.results.forEachIndexed { i, place ->
                     if (i > 0) HorizontalDivider(color = Slate.TileHighlight)
-                    Column(Modifier.fillMaxWidth().clickable { onChoose(place) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { onChoose(place) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(place.name, color = Slate.Primary, style = MaterialTheme.typography.titleMedium)
                         place.detail?.let { Text(it, color = Slate.Secondary, style = MaterialTheme.typography.bodyMedium) }
                     }
@@ -212,7 +278,7 @@ fun SettingsContent(
         SectionLabel(stringResource(R.string.section_notifications))
         Card {
             Row(
-                Modifier.fillMaxWidth().clickable(onClick = onOpenWeatherAlerts).padding(16.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpenWeatherAlerts).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -278,7 +344,7 @@ fun SettingsContent(
 @Composable
 private fun StyleSelector(current: ThemeStyle, onSelect: (ThemeStyle) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).padding(6.dp),
+        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).selectableGroup().padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ThemeStyle.entries.forEach { style ->
@@ -286,9 +352,10 @@ private fun StyleSelector(current: ThemeStyle, onSelect: (ThemeStyle) -> Unit) {
             Column(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (selected) Slate.TileHighlight else Slate.Tile)
-                    .clickable { onSelect(style) }
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(style) }
                     .padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -343,7 +410,7 @@ private fun StyleSwatch(style: ThemeStyle) {
 @Composable
 private fun ThemeSelector(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).padding(6.dp),
+        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).selectableGroup().padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ThemeMode.entries.forEach { mode ->
@@ -351,9 +418,10 @@ private fun ThemeSelector(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
             Row(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (selected) Slate.TileHighlight else Slate.Tile)
-                    .clickable { onSelect(mode) }
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(mode) }
                     .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -448,7 +516,9 @@ private fun PlaceRow(
     onRemove: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = if (selected) Slate.Rain else Slate.Secondary, modifier = Modifier.size(20.dp))
@@ -457,7 +527,7 @@ private fun PlaceRow(
             Text(title, color = Slate.Primary, style = MaterialTheme.typography.titleMedium)
             subtitle?.let { Text(it, color = Slate.Secondary, style = MaterialTheme.typography.bodyMedium) }
         }
-        if (selected) Icon(Icons.Outlined.Check, stringResource(R.string.place_shown), tint = Slate.Rain, modifier = Modifier.padding(horizontal = 8.dp).size(20.dp))
+        if (selected) Icon(Icons.Outlined.Check, null, tint = Slate.Rain, modifier = Modifier.padding(horizontal = 8.dp).size(20.dp))
         if (onRemove != null) {
             IconButton(onClick = onRemove) {
                 Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.action_delete), tint = Slate.Muted, modifier = Modifier.size(20.dp))
@@ -474,7 +544,9 @@ private fun Card(content: @Composable () -> Unit) {
 @Composable
 private fun SwitchRow(icon: ImageVector?, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(16.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -485,7 +557,7 @@ private fun SwitchRow(icon: ImageVector?, title: String, subtitle: String, check
         }
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Slate.Background,
                 checkedTrackColor = Slate.Rain,
@@ -516,7 +588,7 @@ private fun BackgroundRefreshCard() {
     Spacer(Modifier.height(10.dp))
     Card {
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = !unrestricted) {
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !unrestricted, role = Role.Button) {
                 runCatching {
                     context.startActivity(
                         android.content.Intent(

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +55,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,11 +76,12 @@ import fr.jbrunet.yama.ui.components.WeatherIcons
 import fr.jbrunet.yama.ui.components.icon
 import fr.jbrunet.yama.ui.currentLocale
 import fr.jbrunet.yama.ui.formatDate
+import fr.jbrunet.yama.ui.formatIsoTime
+import fr.jbrunet.yama.ui.parseLocalDateOrNull
+import fr.jbrunet.yama.ui.parseLocalDateTimeOrNull
 import fr.jbrunet.yama.ui.labelRes
 import fr.jbrunet.yama.ui.theme.Slate
 import fr.jbrunet.yama.ui.theme.screenBackground
-import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -138,7 +144,6 @@ fun ForecastContent(
 ) {
     if (Slate.Scenic) return NatureForecastContent(data, update, onOpenMap, onOpenSettings, onUpdateAction)
     val forecast = data.forecast
-    val now = LocalDateTime.parse(forecast.current.time)
     val condition = WeatherCondition.fromWmo(forecast.current.weatherCode)
     val conditionLabel = stringResource(condition.labelRes)
     Box(Modifier.fillMaxSize().screenBackground()) {
@@ -155,8 +160,14 @@ fun ForecastContent(
             if (hero == null) Modifier
             else Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(hero).padding(20.dp),
         ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(condition.icon(), conditionLabel, tint = Slate.Primary, modifier = Modifier.size(72.dp))
+        val currentDescription = stringResource(
+            R.string.accessibility_current_weather, conditionLabel, forecast.current.temperature.roundToInt(),
+        )
+        Row(
+            Modifier.semantics(mergeDescendants = true) { contentDescription = currentDescription },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(condition.icon(), null, tint = Slate.Primary, modifier = Modifier.size(72.dp))
             Spacer(Modifier.width(20.dp))
             Column {
                 Text(
@@ -169,7 +180,7 @@ fun ForecastContent(
         }
         Spacer(Modifier.height(4.dp))
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenSettings).padding(vertical = 4.dp),
+            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpenSettings).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Outlined.Place, null, tint = Slate.Secondary, modifier = Modifier.size(22.dp))
@@ -243,9 +254,12 @@ internal fun CurrentTiles(data: LocalForecast) {
 
 /** “Friday, October 16 · 19:45” / “Vendredi 16 octobre · 19:45” */
 @Composable
-internal fun longDate(time: String): String =
-    LocalContext.current.formatDate(R.string.date_long_pattern, LocalDateTime.parse(time), currentLocale()) +
-        " · " + time.substringAfter('T')
+internal fun longDate(time: String): String {
+    val context = LocalContext.current
+    val parsed = parseLocalDateTimeOrNull(time) ?: return time.substringAfter('T', time)
+    return context.formatDate(R.string.date_long_pattern, parsed, currentLocale()) +
+        " · " + context.formatIsoTime(time, currentLocale())
+}
 
 /** Failed update: “data from 21 Dec, 14:05 · no network”, in the place's time zone. */
 @Composable
@@ -271,9 +285,10 @@ internal fun BottomBar(onOpenMap: () -> Unit, onOpenSettings: () -> Unit, modifi
     ) {
         Row(
             Modifier
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Slate.ButtonBrush)
-                .clickable(onClick = onOpenMap)
+                .clickable(role = Role.Button, onClick = onOpenMap)
                 .padding(horizontal = 22.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -283,7 +298,7 @@ internal fun BottomBar(onOpenMap: () -> Unit, onOpenSettings: () -> Unit, modifi
         }
         Spacer(Modifier.width(6.dp))
         Box(
-            Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOpenSettings).padding(14.dp),
+            Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onOpenSettings).padding(14.dp),
         ) {
             Icon(Icons.Outlined.Settings, stringResource(R.string.settings), tint = Slate.Primary, modifier = Modifier.size(20.dp))
         }
@@ -324,8 +339,11 @@ internal fun UpdateBanner(update: UpdateUiState, onAction: () -> Unit) {
 internal fun NowcastTile(steps: List<PrecipitationStep>, onOpenMap: () -> Unit) {
     val max = (steps.maxOfOrNull { it.millimeters } ?: 0.0).coerceAtLeast(1.0)
     val total = steps.sumOf { it.millimeters }
+    val seeMap = stringResource(R.string.see_map)
     Column(
-        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).clickable(onClick = onOpenMap).padding(16.dp),
+        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile)
+            .semantics(mergeDescendants = true) {}
+            .clickable(role = Role.Button, onClickLabel = seeMap, onClick = onOpenMap).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -339,7 +357,7 @@ internal fun NowcastTile(steps: List<PrecipitationStep>, onOpenMap: () -> Unit) 
         }
         Spacer(Modifier.height(10.dp))
         Row(
-            Modifier.fillMaxWidth().height(40.dp),
+            Modifier.fillMaxWidth().height(40.dp).clearAndSetSemantics {},
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -355,9 +373,14 @@ internal fun NowcastTile(steps: List<PrecipitationStep>, onOpenMap: () -> Unit) 
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier.fillMaxWidth().clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val context = LocalContext.current
+            val locale = currentLocale()
             listOf(0, steps.size / 2, steps.size - 1).filter { it in steps.indices }.forEach {
-                Text(steps[it].time.substringAfter('T'), color = Slate.Muted, style = MaterialTheme.typography.labelSmall)
+                Text(context.formatIsoTime(steps[it].time, locale), color = Slate.Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -371,8 +394,10 @@ internal fun TileGrid(tiles: List<TileData>) {
         tiles.chunked(3).forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { i, tile ->
+                    val tileDescription = stringResource(R.string.accessibility_tile, tile.label, tile.value)
                     Column(
                         Modifier
+                            .semantics(mergeDescendants = true) { contentDescription = tileDescription }
                             .weight(1f)
                             .aspectRatio(1f)
                             .clip(TileShape)
@@ -394,17 +419,35 @@ internal fun TileGrid(tiles: List<TileData>) {
 
 @Composable
 internal fun DayRow(day: DailyForecast) {
-    val date = LocalDate.parse(day.date)
+    val locale = currentLocale()
+    val date = parseLocalDateOrNull(day.date)
+    val condition = WeatherCondition.fromWmo(day.weatherCode)
+    val conditionLabel = stringResource(condition.labelRes)
+    val dayName = date?.dayOfWeek?.getDisplayName(TextStyle.FULL, locale)
+        ?.replaceFirstChar { it.titlecase(locale) } ?: day.date
+    val description = if (day.precipitationSum > 0) {
+        stringResource(
+            R.string.accessibility_day_rain, dayName, conditionLabel,
+            day.tempMin.roundToInt(), day.tempMax.roundToInt(), mm(day.precipitationSum, locale),
+        )
+    } else {
+        stringResource(
+            R.string.accessibility_day, dayName, conditionLabel,
+            day.tempMin.roundToInt(), day.tempMax.roundToInt(),
+        )
+    }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            date.dayOfWeek.getDisplayName(TextStyle.SHORT, currentLocale()).replaceFirstChar { it.uppercase() },
+            date?.dayOfWeek?.getDisplayName(TextStyle.SHORT, locale)?.replaceFirstChar { it.uppercase() } ?: day.date,
             color = Slate.Primary,
             modifier = Modifier.width(56.dp),
         )
-        Icon(WeatherCondition.fromWmo(day.weatherCode).icon(), null, tint = Slate.Secondary, modifier = Modifier.size(20.dp))
+        Icon(condition.icon(), null, tint = Slate.Secondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.weight(1f))
         Text(
             if (day.precipitationSum > 0) "${mm(day.precipitationSum, currentLocale())} mm" else "",

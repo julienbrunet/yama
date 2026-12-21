@@ -114,7 +114,7 @@
     <string name="update_latest">Vous avez la dernière version</string>
     <string name="update_found">Version %1$s disponible : voir le bandeau sur l\'accueil</string>
     <string name="update_check_failed">Vérification impossible (réseau)</string>
-    <string name="settings_footer">Aucune publicité, aucun pistage. Données Open-Meteo, Météo-France (AROME-PI) et RainViewer, fond de carte © contributeurs OpenStreetMap.</string>
+    <string name="settings_footer">Aucune publicité, aucun pistage. Données Open-Meteo, Météo-France (AROME-PI), RainViewer et EUMETSAT, fond de carte © contributeurs OpenStreetMap.</string>
 
     <!-- Carte de pluie -->
     <string name="map_unavailable">Carte indisponible</string>
@@ -235,4 +235,18 @@
     <string name="alert_toggle">Activer l’alerte %1$s</string>
     <string name="alert_save">Enregistrer</string>
     <string name="alert_cancel">Annuler</string>
+    <!-- Descriptions d\'accessibilité (TalkBack) -->
+    <string name="accessibility_current_weather">%1$s, %2$d degrés</string>
+    <string name="accessibility_tile">%1$s : %2$s</string>
+    <string name="accessibility_hourly">%1$s, %2$s, %3$d degrés, %4$d pour cent de risque de pluie</string>
+    <string name="accessibility_day">%1$s, %2$s, minimum %3$d degrés, maximum %4$d degrés</string>
+    <string name="accessibility_day_rain">%1$s, %2$s, minimum %3$d degrés, maximum %4$d degrés, %5$s millimètres de pluie</string>
+    <string name="accessibility_min_max">Maximum %1$d degrés, minimum %2$d degrés</string>
+    <string name="accessibility_sun">Lever du soleil à %1$s, coucher à %2$s</string>
+    <string name="accessibility_map_time">Heure de la carte</string>
+    <string name="accessibility_rain_legend">Intensité de la pluie, de faible à intense</string>
+    <string name="accessibility_wind_legend">Vitesse du vent en kilomètres par heure</string>
+    <string name="accessibility_widget_preview">Aperçu du widget</string>
+    <string name="location_permission_denied">La localisation est désactivée : YAMA ne peut pas afficher la météo de votre position. Vous pouvez l\'autoriser dans les réglages de l\'application, ou choisir un lieu enregistré.</string>
+    <string name="action_open_app_settings">Ouvrir les réglages de l\'application</string>
 </resources>

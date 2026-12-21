@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -40,6 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -147,8 +153,8 @@ fun WidgetConfigContent(initial: WidgetStyle, isMap: Boolean, onSave: (WidgetSty
 
         Spacer(Modifier.height(32.dp))
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Slate.Primary)
-                .clickable { onSave(WidgetStyle(opacity, text, bg, hours)) }.padding(vertical = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(Slate.Primary)
+                .clickable(role = Role.Button) { onSave(WidgetStyle(opacity, text, bg, hours)) }.padding(vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(stringResource(R.string.action_save), color = Slate.Background, style = MaterialTheme.typography.titleMedium)
@@ -167,8 +173,10 @@ private fun Preview(style: WidgetStyle, isMap: Boolean) {
     }
     val colors = WidgetColors(palette, style)
     val text = Triple(colors.primaryColor, colors.secondaryColor, colors.secondaryColor)
+    val previewDescription = stringResource(R.string.accessibility_widget_preview)
     Box(
         Modifier.fillMaxWidth().height(150.dp).clip(TileShape)
+            .clearAndSetSemantics { contentDescription = previewDescription }
             .background(Brush.linearGradient(listOf(Color(0xFFE7B47C), Color(0xFF6D8FB5), Color(0xFF2E4A3B)))),
         contentAlignment = Alignment.Center,
     ) {
@@ -194,15 +202,16 @@ private fun Preview(style: WidgetStyle, isMap: Boolean) {
 @Composable
 private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).padding(6.dp),
+        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).selectableGroup().padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         options.forEach { option ->
             val isSelected = option == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                     .background(if (isSelected) Slate.TileHighlight else Slate.Tile)
-                    .clickable { onSelect(option) }.padding(vertical = 12.dp),
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
+                    .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
