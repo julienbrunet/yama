@@ -35,15 +35,23 @@ class LocationProvider(private val context: Context) {
      * (up to 10 s) cost battery every 15 min.
      */
     suspend fun currentPlace(fresh: Boolean = true): Place? {
-        val location = (if (fresh) currentLocation() else lastKnownLocation()) ?: return null
-        val name = withContext(Dispatchers.IO) { cityName(location) } ?: context.getString(R.string.my_location)
+        val location = (if (fresh) currentLocation() else lastKnownLocation(MAX_AGE_BACKGROUND_MS)) ?: return null
+        val name = cityName(location) ?: context.getString(R.string.my_location)
         return Place(name, location.latitude, location.longitude, CURRENT_DETAIL)
     }
 
     @SuppressLint("MissingPermission")
-    private fun lastKnownLocation(): Location? {
+    private fun lastKnownLocation(maxAgeMs: Long = MAX_AGE_FOREGROUND_MS): Location? {
         if (!hasPermission()) return null
-        return manager.getProviders(true).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
+        val candidates = manager.getProviders(true).mapNotNull {
+            runCatching { manager.getLastKnownLocation(it) }.getOrNull()
+        }.filter { it.latitude.isFinite() && it.longitude.isFinite() }
+        return pickLocation(
+            candidates, maxAgeMs,
+            nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
+            elapsedMs = { it.elapsedRealtimeNanos / 1_000_000 },
+            accuracyM = { if (it.hasAccuracy()) it.accuracy else null },
+        )
     }
 
     @SuppressLint("MissingPermission")
@@ -68,7 +76,7 @@ class LocationProvider(private val context: Context) {
         } else {
             null
         }
-        return fresh ?: lastKnownLocation()
+        return fresh?.takeIf { it.latitude.isFinite() && it.longitude.isFinite() } ?: lastKnownLocation()
     }
 
     companion object {
@@ -76,21 +84,63 @@ class LocationProvider(private val context: Context) {
 
         /** Detail of the places coming from the position (rather than picked from the list). */
         const val CURRENT_DETAIL = "current-location"
+
+        /** A last known position older than this is not trusted in the foreground. */
+        const val MAX_AGE_FOREGROUND_MS = 30 * 60_000L
+        /** Background (worker/alerts): a couple of hours is still the same area. */
+        const val MAX_AGE_BACKGROUND_MS = 2 * 60 * 60_000L
     }
 
     /**
      * City name, remembered for the last area (~1 km): the system geocoder may query
      * the network, no need to do it again on every refresh without having moved.
      */
-    @Suppress("DEPRECATION")
-    private fun cityName(location: Location): String? {
+    private suspend fun cityName(location: Location): String? {
+        val locale = context.resources.configuration.locales[0]
         val prefs = context.getSharedPreferences("location", Context.MODE_PRIVATE)
-        val area = "%.2f,%.2f".format(Locale.ROOT, location.latitude, location.longitude)
+        val area = "%.2f,%.2f|%s".format(Locale.ROOT, location.latitude, location.longitude, locale.toLanguageTag())
         if (prefs.getString("area", null) == area) prefs.getString("city", null)?.let { return it }
         if (!Geocoder.isPresent()) return null
-        return runCatching {
-            Geocoder(context, Locale.getDefault()).getFromLocation(location.latitude, location.longitude, 1)
-                ?.firstOrNull()?.let { it.locality ?: it.subAdminArea }
-        }.getOrNull()?.also { prefs.edit().putString("area", area).putString("city", it).apply() }
+        val city = withTimeoutOrNull(5_000) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                suspendCancellableCoroutine { cont ->
+                    Geocoder(context, locale).getFromLocation(
+                        location.latitude, location.longitude, 1,
+                        object : Geocoder.GeocodeListener {
+                            override fun onGeocode(addresses: MutableList<android.location.Address>) {
+                                if (cont.isActive) cont.resume(addresses.firstOrNull()?.let { it.locality ?: it.subAdminArea })
+                            }
+                            override fun onError(errorMessage: String?) {
+                                if (cont.isActive) cont.resume(null)
+                            }
+                        },
+                    )
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    runCatching {
+                        Geocoder(context, locale).getFromLocation(location.latitude, location.longitude, 1)
+                            ?.firstOrNull()?.let { it.locality ?: it.subAdminArea }
+                    }.getOrNull()
+                }
+            }
+        }
+        return city?.also { prefs.edit().putString("area", area).putString("city", it).apply() }
     }
 }
+
+/**
+ * Picks the best last known fix: fresh enough, accurate enough (<= 10 km when known),
+ * then the best age/accuracy compromise. Pure and unit-tested.
+ */
+internal fun <T> pickLocation(
+    candidates: List<T>,
+    maxAgeMs: Long,
+    nowElapsedMs: Long,
+    elapsedMs: (T) -> Long,
+    accuracyM: (T) -> Float?,
+): T? = candidates
+    .filter { nowElapsedMs - elapsedMs(it) in 0..maxAgeMs }
+    .filter { (accuracyM(it) ?: 0f) <= 10_000f }
+    .minByOrNull { (nowElapsedMs - elapsedMs(it)) / 60_000.0 + (accuracyM(it) ?: 5_000f) / 1_000.0 }

@@ -1,10 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: cloud backup and device transfer, without the Météo-France key. -->
+<!-- Android 12+: cloud backup and device transfer — settings and saved places only. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/secrets.preferences_pb" />
+        <exclude domain="file" path="forecast.json" />
+        <exclude domain="file" path="forecast.json.tmp" />
+        <exclude domain="file" path="widget_map.png" />
+        <exclude domain="sharedpref" path="location.xml" />
+        <exclude domain="sharedpref" path="widget_map.xml" />
+        <exclude domain="sharedpref" path="worker.xml" />
+        <exclude domain="sharedpref" path="sent_weather_alerts.xml" />
+        <exclude domain="sharedpref" path="widget_config.xml" />
+        <exclude domain="sharedpref" path="permissions.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/secrets.preferences_pb" />
+        <exclude domain="file" path="forecast.json" />
+        <exclude domain="file" path="forecast.json.tmp" />
+        <exclude domain="file" path="widget_map.png" />
+        <exclude domain="sharedpref" path="location.xml" />
+        <exclude domain="sharedpref" path="widget_map.xml" />
+        <exclude domain="sharedpref" path="worker.xml" />
+        <exclude domain="sharedpref" path="sent_weather_alerts.xml" />
+        <exclude domain="sharedpref" path="widget_config.xml" />
+        <exclude domain="sharedpref" path="permissions.xml" />
     </device-transfer>
 </data-extraction-rules>

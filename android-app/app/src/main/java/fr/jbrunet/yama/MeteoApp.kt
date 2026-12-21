@@ -28,7 +28,7 @@ class MeteoApp : Application() {
     val forecastRepository by lazy {
         ForecastRepository(openMeteo, ForecastCache(File(filesDir, "forecast.json")), settings, location)
     }
-    val placeRepository by lazy { PlaceRepository(GeocodingApi.create()) }
+    val placeRepository by lazy { PlaceRepository(GeocodingApi.create()) { resources.configuration.locales[0].language } }
     val weatherAlerts by lazy {
         fr.jbrunet.yama.work.WeatherAlertChecker(this, openMeteo, settings) {
             location.currentPlace(fresh = false) ?: forecastRepository.cached()?.place

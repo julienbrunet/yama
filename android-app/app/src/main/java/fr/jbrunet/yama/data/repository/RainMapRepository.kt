@@ -231,9 +231,14 @@ data class Bounds(val south: Double, val west: Double, val north: Double, val ea
 internal fun ForecastGrid.coordinates(): List<Pair<Double, Double>> =
     (0 until rows).flatMap { r -> (0 until cols).map { c -> (south + r * latStep) to (west + c * lonStep) } }
 
-internal fun RainViewerMapsDto.toFrames(): List<MapFrame> = radar.past.map {
-    // Smoothed reflectivity in one palette for all precipitation, including snow.
-    MapFrame.Radar(it.time, "$host${it.path}/256/{z}/{x}/{y}/2/1_0.png")
+internal fun RainViewerMapsDto.toFrames(): List<MapFrame> {
+    require(host.startsWith("https://")) { "Unexpected RainViewer host" }
+    return radar.past
+        .filter { it.path.startsWith("/") && it.time > 0 }
+        .map {
+            // Smoothed reflectivity in one palette for all precipitation, including snow.
+            MapFrame.Radar(it.time, "$host${it.path}/256/{z}/{x}/{y}/2/1_0.png")
+        }
 }
 
 /** One image per 15 min step, from the current quarter hour. */

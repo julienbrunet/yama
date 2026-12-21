@@ -119,12 +119,14 @@ class WeatherAlertChecker(
     }
 
     private fun AlertSeriesDto.samples(seconds: Int): List<AlertSample> = time.mapIndexed { i, timestamp ->
-        val rain = rain.getOrNull(i)
-        val showers = showers.getOrNull(i)
+        fun clean(value: Double?, nonNegative: Boolean = false): Double? =
+            value?.takeIf { it.isFinite() && (!nonNegative || it >= 0) }
+        val rain = clean(rain?.getOrNull(i), nonNegative = true)
+        val showers = clean(showers?.getOrNull(i), nonNegative = true)
         AlertSample(
             timestamp, seconds,
             if (rain != null || showers != null) (rain ?: 0.0) + (showers ?: 0.0) else null,
-            gusts.getOrNull(i), temperature.getOrNull(i),
+            clean(gusts?.getOrNull(i), nonNegative = true), clean(temperature?.getOrNull(i)),
         )
     }
 }

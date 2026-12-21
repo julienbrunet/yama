@@ -71,10 +71,10 @@ data class AlertForecastDto(
 @Serializable
 data class AlertSeriesDto(
     val time: List<Long> = emptyList(),
-    val rain: List<Double?> = emptyList(),
-    val showers: List<Double?> = emptyList(),
-    @SerialName("wind_gusts_10m") val gusts: List<Double?> = emptyList(),
-    @SerialName("temperature_2m") val temperature: List<Double?> = emptyList(),
+    val rain: List<Double?>? = null,
+    val showers: List<Double?>? = null,
+    @SerialName("wind_gusts_10m") val gusts: List<Double?>? = null,
+    @SerialName("temperature_2m") val temperature: List<Double?>? = null,
 )
 
 /** Open-Meteo geocoding API (city search). */
@@ -119,7 +119,7 @@ data class WindSeriesDto(
     val time: List<Long>,
     @SerialName("wind_speed_10m") val speed: List<Double?> = emptyList(),
     @SerialName("wind_direction_10m") val direction: List<Double?> = emptyList(),
-    @SerialName("wind_gusts_10m") val gusts: List<Double?> = emptyList(),
+    @SerialName("wind_gusts_10m") val gusts: List<Double?>? = null,
 )
 
 @Serializable

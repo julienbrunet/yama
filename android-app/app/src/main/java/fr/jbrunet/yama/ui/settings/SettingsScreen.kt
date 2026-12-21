@@ -38,7 +38,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -382,8 +382,8 @@ private fun ThemeSelector(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
 /** AROME-PI API key: without a key, the map uses Open-Meteo. */
 @Composable
 private fun AromeKeyCard(savedKey: String, status: UiText?, onSave: (String) -> Unit, onRemove: () -> Unit) {
-    var key by rememberSaveable(savedKey) { mutableStateOf(savedKey) }
-    var visible by rememberSaveable { mutableStateOf(false) }
+    var key by remember(savedKey) { mutableStateOf(savedKey) }
+    var visible by remember { mutableStateOf(false) }
     Card {
         Column(Modifier.padding(16.dp)) {
             Text(
