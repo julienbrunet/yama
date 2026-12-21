@@ -132,9 +132,11 @@ class SettingsViewModel(
         onAlertInvalidated(id)
         viewModelScope.launch { store.removeAlert(id) }
     }
-    fun setQuietHours(value: fr.jbrunet.yama.domain.QuietHours) = viewModelScope.launch {
-        store.setQuietHours(value)
-        refreshAlerts()
+    fun setQuietHours(value: fr.jbrunet.yama.domain.QuietHours) {
+        viewModelScope.launch {
+            store.setQuietHours(value)
+            refreshAlerts()
+        }
     }
     fun testNotification(): Boolean = onTestNotification()
     fun refreshAlerts() = onAlertsChanged()
