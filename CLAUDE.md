@@ -12,19 +12,28 @@ All conversation with the user happens **in French**. The app and its documentat
 - `.github/workflows/security.yml` — free analyses built into GitHub (Security tab): CodeQL (Kotlin compiled in release + workflows), Gradle dependency graph (`releaseRuntimeClasspath`, feeds Dependabot alerts; generated read-only, uploaded by a separate job), dependency review on PRs. Badges at the top of `README.md`.
 
 ## Working method (follow in every conversation)
-1. Develop on the working branch the session provides (otherwise a `claude/<topic>` branch).
-2. **Build and test locally in the sandbox** before any push:
+1. **Never work or push directly on `main`.** Every change is developed on a dedicated branch named after the
+   change (`feat/<topic>`, `fix/<topic>`, `docs/<topic>`, …) and reaches `main` only through a **pull request**
+   targeting `main`. There is no direct merge into `main` and no push to `main`.
+2. Prepare everything locally before the first push (code, tests, screenshots, site images, `versionName` bump
+   when the change warrants a release), so the branch can be pushed once, ready for review.
+   **Build and test locally in the sandbox** before any push:
    ```bash
    cd android-app
    ./gradlew testDebugUnitTest recordRoborazziDebug assembleRelease
    ```
 3. **Look at the screenshots** generated in `android-app/app/screenshots/` (English) and `android-app/app/screenshots/fr/` (French) (Read on the PNGs) to check the visual rendering.
-4. When everything is green: commit, push the branch, then **merge into `main`** (fast-forward or merge commit) and push `main`.
-   The push to `main` triggers the CI that publishes the APK as release `v<versionName>` (see "Release & signing").
-   Then check the CI run (`mcp__github__actions_*` tools) and, if it doesn't start, trigger it via `workflow_dispatch`.
-5. If a shown screen changes, regenerate its JPEG images in `site/` (`nature_*`, `map`, `home*`, `widget_day`, `widget_12h` downscaled with PIL, quality 86) for both languages (`site/*.jpg` English, `site/fr/*.jpg` French); the site (https://julienbrunet.github.io/yama/) follows the Nature theme's style.
-6. **Finish by showing the screenshots** to the user (app + web page if changed).
-7. Update the roadmap in `ARCHITECTURE.md` and this file if the method evolves.
+4. If a shown screen changes, regenerate its JPEG images in `site/` (`nature_*`, `map`, `home*`, `widget_day`, `widget_12h` downscaled with PIL, quality 86) for both languages (`site/*.jpg` English, `site/fr/*.jpg` French); the site (https://julienbrunet.github.io/yama/) follows the Nature theme's style.
+5. When everything is green locally: commit (Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`,
+   `test:`, `chore:`, `build:`, `ci:`…), push the branch and **open a pull request** targeting `main`.
+   Follow the pull request CI until it finishes; if it fails, fix it on the same branch and push again.
+6. **Do not merge the pull request without the user's explicit approval.** Merging into `main` triggers the CI
+   that publishes the APK as release `v<versionName>` (see "Release & signing"), so the `versionName` bump
+   must be part of the pull request. Once the user has approved and the pull request is merged, follow the
+   `main` CI and the resulting release the same way, delete the branch (locally and on the remote), and only
+   then report the work as done, with the published version.
+7. **Show the screenshots** to the user with the pull request (app + web page if changed).
+8. Update the roadmap in `ARCHITECTURE.md` and this file if the method evolves.
 
 ## Setting up the sandbox (once per session)
 No KVM → no emulator: the UI is checked with **Robolectric + Roborazzi** (Compose rendering on the JVM).
@@ -35,8 +44,8 @@ curl -sSLo t.zip https://dl.google.com/android/repository/commandlinetools-linux
 unzip -q t.zip && mv cmdline-tools latest && rm t.zip
 export ANDROID_HOME=~/android-sdk
 yes | latest/bin/sdkmanager --licenses >/dev/null
-latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-echo "sdk.dir=$HOME/android-sdk" > /home/user/namm/android-app/local.properties
+latest/bin/sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+echo "sdk.dir=$HOME/android-sdk" > android-app/local.properties
 
 # Maven Central often returns 429 from the sandbox: use the Google mirror
 mkdir -p ~/.gradle/init.d
@@ -83,6 +92,6 @@ echo "robolectricRepo=https://maven-central.storage-download.googleapis.com/mave
 
 ## Release & signing
 - `versionCode` = `BUILD_NUMBER` (CI run number), always increasing: Android's internal install order, never shown to the user. `versionName` is classic semver (`major.minor.patch`), a plain constant in `app/build.gradle.kts` (`./gradlew -q printVersionName`) bumped **by hand** for each meaningful release — bump it whenever user-visible behaviour changes enough to warrant a new release.
-- The app updates itself from GitHub Releases (`UpdateManager`): the release must contain a `.apk` asset and a `v<versionName>` tag, and `versionName` must be bumped before merging to `main` (`main`'s push publishes that exact tag) so the next CI run doesn't republish the same version. Versions are compared numerically (`AppVersion`), never as text.
+- The app updates itself from GitHub Releases (`UpdateManager`): the release must contain a `.apk` asset and a `v<versionName>` tag, and `versionName` must be bumped in the pull request, before it is merged into `main` (the merge publishes that exact tag) so the next CI run doesn't republish the same version. Versions are compared numerically (`AppVersion`), never as text.
 - Release signing through GitHub secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Without these secrets, the APK is signed with the runner's debug key (installable, but updates then require uninstalling first).
 - Stable download link: `https://github.com/julienbrunet/yama/releases/latest/download/yama.apk`.
