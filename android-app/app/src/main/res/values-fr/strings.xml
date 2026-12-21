@@ -76,8 +76,6 @@
     <string name="place_shown">Affiché</string>
     <string name="action_delete">Supprimer</string>
     <string name="section_notifications">NOTIFICATIONS</string>
-    <string name="rain_alert_title">Alerte pluie imminente</string>
-    <string name="rain_alert_subtitle">Prévient quand la pluie arrive dans l\'heure</string>
     <string name="section_appearance">APPARENCE</string>
     <string name="theme_mode_system">Système</string>
     <string name="theme_mode_dark">Sombre</string>
@@ -182,8 +180,6 @@
     <!-- Notifications -->
     <string name="channel_rain">Alertes météo</string>
     <string name="channel_updates">Mises à jour</string>
-    <string name="notification_rain_title">Pluie dans %1$d min</string>
-    <string name="notification_rain_text">Pluie attendue à %1$s d\'ici %2$d minutes.</string>
     <string name="notification_update_title">Mise à jour disponible</string>
     <string name="notification_update_text">YAMA %1$s est prête à être installée.</string>
 
@@ -202,8 +198,8 @@
     <string name="alert_gusts">Rafales de vent</string>
     <string name="alert_cold">Froid</string>
     <string name="alert_heat">Chaleur</string>
-    <string name="alert_threshold_above">Au-dessus de (%1$s)</string>
-    <string name="alert_threshold_below">En dessous de (%1$s)</string>
+    <string name="alert_threshold_above">Plus de (%1$s)</string>
+    <string name="alert_threshold_below">Moins de (%1$s)</string>
     <string name="alert_next_hour">Prochaine heure</string>
     <string name="alert_tonight">Prochaine nuit (22 h à 8 h)</string>
     <string name="alert_tomorrow">Demain</string>
@@ -214,7 +210,22 @@
     <string name="alert_condition_above">Plus de %1$s</string>
     <string name="alert_condition_below">Moins de %1$s</string>
     <string name="alert_notification_title">%1$s · %2$s</string>
-    <string name="alert_notification_text">%1$s prévus · à partir du %2$s</string>
+    <string name="alert_notification_rain">%1$s de pluie prévus · à partir du %2$s</string>
+    <string name="alert_notification_gusts">Rafales jusqu’à %1$s · vers le %2$s</string>
+    <string name="alert_notification_cold">Descend à %1$s · vers le %2$s</string>
+    <string name="alert_notification_heat">Jusqu’à %1$s · vers le %2$s</string>
+    <string name="alert_notification_summary">%1$d alertes météo</string>
+    <string name="alert_dismiss">Ignorer</string>
+    <string name="quiet_hours">Heures calmes</string>
+    <string name="quiet_hours_subtitle">Aucune notification d’alerte météo pendant ces heures ; les alertes sont revérifiées ensuite.</string>
+    <string name="quiet_hours_start">Début</string>
+    <string name="quiet_hours_end">Fin</string>
+    <string name="quiet_hours_toggle">Activer les heures calmes</string>
+    <string name="alert_test">Envoyer une notification de test</string>
+    <string name="alert_test_title">Notification de test</string>
+    <string name="alert_test_text">Les notifications d’alerte météo fonctionnent.</string>
+    <string name="alert_last_check">Dernier contrôle : %1$s</string>
+    <string name="alert_last_check_never">Dernier contrôle : pas encore</string>
     <string name="alert_allow_notifications">Autoriser les notifications</string>
     <string name="alert_permissions">Autorisez les notifications pour recevoir vos alertes météo.</string>
     <string name="alert_allow_location">Autoriser la localisation</string>

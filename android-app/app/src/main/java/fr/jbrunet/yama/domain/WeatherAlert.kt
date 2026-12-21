@@ -111,3 +111,33 @@ internal fun weatherAlertPlaceKey(rule: WeatherAlertRule): String {
     // Use the same coordinate granularity as the forecast requests.
     return "${kotlin.math.round(place.latitude * 100).toInt()},${kotlin.math.round(place.longitude * 100).toInt()}"
 }
+
+
+/**
+ * Quiet hours (device local time): weather alert notifications are held back, without being
+ * marked as sent, so the rule is re-evaluated once the quiet window ends.
+ * [startMinute]/[endMinute] are minutes after midnight; the window may wrap past midnight.
+ * Start equal to end means "never quiet".
+ */
+@Serializable
+data class QuietHours(
+    val enabled: Boolean = true,
+    val startMinute: Int = 22 * 60,
+    val endMinute: Int = 7 * 60,
+) {
+    fun contains(time: LocalTime): Boolean {
+        if (!enabled || startMinute == endMinute) return false
+        val minute = time.hour * 60 + time.minute
+        return if (startMinute < endMinute) minute in startMinute until endMinute
+        else minute >= startMinute || minute < endMinute
+    }
+}
+
+/** Open-Meteo `forecast_days` actually needed for a set of horizons (quota-friendly). */
+internal fun alertForecastDays(horizons: Set<WeatherAlertHorizon>): Int = horizons.maxOfOrNull {
+    when (it) {
+        WeatherAlertHorizon.NEXT_HOUR -> 1
+        WeatherAlertHorizon.TONIGHT, WeatherAlertHorizon.TOMORROW -> 2
+        WeatherAlertHorizon.NEXT_WEEK -> 14
+    }
+} ?: 1

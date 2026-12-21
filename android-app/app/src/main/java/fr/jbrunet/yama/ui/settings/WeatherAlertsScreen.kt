@@ -1,6 +1,9 @@
 package fr.jbrunet.yama.ui.settings
 
 import android.Manifest
+import android.app.Activity
+import android.app.TimePickerDialog
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -54,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.jbrunet.yama.R
 import fr.jbrunet.yama.data.location.LocationProvider
 import fr.jbrunet.yama.domain.Place
+import fr.jbrunet.yama.domain.QuietHours
 import fr.jbrunet.yama.domain.WeatherAlertHorizon
 import fr.jbrunet.yama.domain.WeatherAlertRule
 import fr.jbrunet.yama.domain.WeatherAlertType
@@ -66,6 +70,10 @@ import fr.jbrunet.yama.ui.theme.Slate
 import fr.jbrunet.yama.ui.theme.screenBackground
 import fr.jbrunet.yama.work.Notifications
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.UUID
 
 @Composable
@@ -88,6 +96,31 @@ fun WeatherAlertsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     fun notificationPermissionNeeded() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    // A permission refused for good no longer shows the system dialog: send the user to
+    // the app settings instead of relaunching a request that does nothing.
+    val askedPrefs = context.getSharedPreferences("permissions", Context.MODE_PRIVATE)
+    fun permanentlyDenied(permission: String): Boolean {
+        val activity = context as? Activity ?: return false
+        return askedPrefs.getBoolean(permission, false) &&
+            ContextCompat.checkSelfPermission(context, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            !activity.shouldShowRequestPermissionRationale(permission)
+    }
+    fun openAppSettings() {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.fromParts("package", context.packageName, null)),
+        )
+    }
+    fun requestPermissions(wanted: Array<String>) {
+        if (wanted.any { permanentlyDenied(it) }) {
+            openAppSettings()
+            return
+        }
+        wanted.forEach { askedPrefs.edit().putBoolean(it, true).apply() }
+        permissions.launch(wanted)
+    }
+    val lastCheck = context.getSharedPreferences("worker", Context.MODE_PRIVATE).getLong("last_alert_check", 0)
+
     WeatherAlertsContent(
         preferences.weatherAlerts, preferences.savedPlaces, onBack,
         onSave = { rule ->
@@ -97,18 +130,25 @@ fun WeatherAlertsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                     if (notificationPermissionNeeded()) add(Manifest.permission.POST_NOTIFICATIONS)
                     if (rule.place == null && !canLocate) addAll(LocationProvider.PERMISSIONS)
                 }
-                if (needed.isNotEmpty()) permissions.launch(needed.toTypedArray())
+                if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray())
             }
         },
         onDelete = viewModel::removeAlert,
         requestNotifications = if (canNotify || preferences.weatherAlerts.none { it.enabled }) null else {
             {
-                if (notificationPermissionNeeded()) permissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                if (notificationPermissionNeeded()) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
                 else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }
         },
         requestLocation = if (canLocate || preferences.weatherAlerts.none { it.enabled && it.place == null }) null else {
-            { permissions.launch(LocationProvider.PERMISSIONS) }
+            { requestPermissions(LocationProvider.PERMISSIONS) }
+        },
+        quietHours = preferences.quietHours,
+        onQuietHoursChange = viewModel::setQuietHours,
+        lastCheckMillis = lastCheck,
+        onTestNotification = {
+            if (notificationPermissionNeeded()) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            else viewModel.testNotification()
         },
     )
 }
@@ -122,6 +162,10 @@ internal fun WeatherAlertsContent(
     onDelete: (String) -> Unit = {},
     requestNotifications: (() -> Unit)? = null,
     requestLocation: (() -> Unit)? = null,
+    quietHours: QuietHours = QuietHours(),
+    onQuietHoursChange: (QuietHours) -> Unit = {},
+    lastCheckMillis: Long = 0,
+    onTestNotification: (() -> Unit)? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -171,6 +215,18 @@ internal fun WeatherAlertsContent(
             }
         }
         Button(onClick = { editing = "" }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_add)) }
+        QuietHoursCard(quietHours, onQuietHoursChange)
+        if (lastCheckMillis > 0) {
+            val formatted = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                .withLocale(currentLocale()).withZone(ZoneId.systemDefault())
+                .format(Instant.ofEpochMilli(lastCheckMillis))
+            Text(stringResource(R.string.alert_last_check, formatted), color = Slate.Muted)
+        } else {
+            Text(stringResource(R.string.alert_last_check_never), color = Slate.Muted)
+        }
+        onTestNotification?.let { test ->
+            OutlinedButton(onClick = test, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_test)) }
+        }
     }
 
     editing?.let { id ->
@@ -202,7 +258,11 @@ private fun AlertEditor(rule: WeatherAlertRule?, places: List<Place>, onClose: (
     var targetKey by rememberSaveable { mutableStateOf(rule?.place?.let { "${it.latitude},${it.longitude}" }) }
     val target = targets.firstOrNull { it != null && "${it.latitude},${it.longitude}" == targetKey }
     val value = threshold.trim().replace(',', '.').toDoubleOrNull()?.takeIf {
-        it.isFinite() && (type == WeatherAlertType.COLD || type == WeatherAlertType.HEAT || it >= 0)
+        it.isFinite() && when (type) {
+            WeatherAlertType.RAIN -> it in 0.0..500.0
+            WeatherAlertType.GUSTS -> it in 0.0..400.0
+            WeatherAlertType.COLD, WeatherAlertType.HEAT -> it in -60.0..60.0
+        }
     }
 
     AlertDialog(
@@ -250,6 +310,53 @@ private fun <T> AlertChoice(label: String, selected: T, choices: List<Pair<T, St
                 choices.forEach { (value, text) ->
                     DropdownMenuItem(text = { Text(text) }, onClick = { onChoose(value); expanded = false })
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun QuietHoursCard(quietHours: QuietHours, onChange: (QuietHours) -> Unit) {
+    val context = LocalContext.current
+    val locale = currentLocale()
+    fun format(minute: Int): String {
+        val time = java.time.LocalTime.of(minute / 60, minute % 60)
+        return DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(time)
+    }
+    fun pick(current: Int, apply: (Int) -> Unit) {
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> apply(hour * 60 + minute) },
+            current / 60, current % 60,
+            android.text.format.DateFormat.is24HourFormat(context),
+        ).show()
+    }
+    val toggleLabel = stringResource(R.string.quiet_hours_toggle)
+    Column(
+        Modifier.fillMaxWidth().clip(TileShape).background(Slate.Tile).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.quiet_hours), color = Slate.Primary, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.quiet_hours_subtitle), color = Slate.Secondary)
+            }
+            Switch(
+                quietHours.enabled, { onChange(quietHours.copy(enabled = it)) },
+                modifier = Modifier.semantics { contentDescription = toggleLabel },
+            )
+        }
+        if (quietHours.enabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = { pick(quietHours.startMinute) { onChange(quietHours.copy(startMinute = it)) } },
+                    modifier = Modifier.weight(1f),
+                ) { Text("${stringResource(R.string.quiet_hours_start)} · ${format(quietHours.startMinute)}") }
+                OutlinedButton(
+                    onClick = { pick(quietHours.endMinute) { onChange(quietHours.copy(endMinute = it)) } },
+                    modifier = Modifier.weight(1f),
+                ) { Text("${stringResource(R.string.quiet_hours_end)} · ${format(quietHours.endMinute)}") }
             }
         }
     }

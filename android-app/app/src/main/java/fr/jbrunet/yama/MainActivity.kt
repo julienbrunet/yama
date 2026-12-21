@@ -41,12 +41,28 @@ private enum class Screen { Forecast, Map, Settings, WeatherAlerts }
 
 class MainActivity : ComponentActivity() {
 
-    /** Screen requested by a widget (“map” for the map widget). */
+    /** Screen requested by a widget (“map” for the map widget) or a notification (“alerts”). */
     private val requestedScreen = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val requestedPlace = androidx.compose.runtime.mutableStateOf<fr.jbrunet.yama.domain.Place?>(null)
+
+    private fun readRequest(intent: android.content.Intent?) {
+        requestedScreen.value = intent?.getStringExtra(EXTRA_SCREEN)
+        val name = intent?.getStringExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_NAME)
+        requestedPlace.value = if (intent != null && name != null &&
+            intent.hasExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_LAT)
+        ) {
+            fr.jbrunet.yama.domain.Place(
+                name,
+                intent.getDoubleExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_LAT, 0.0),
+                intent.getDoubleExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_LON, 0.0),
+                intent.getStringExtra(fr.jbrunet.yama.work.Notifications.EXTRA_PLACE_DETAIL),
+            )
+        } else null
+    }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        requestedScreen.value = intent.getStringExtra(EXTRA_SCREEN)
+        readRequest(intent)
     }
 
     companion object {
@@ -65,7 +81,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as MeteoApp
-        requestedScreen.value = intent?.getStringExtra(EXTRA_SCREEN)
+        readRequest(intent)
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val mode = settings?.theme ?: ThemeMode.SYSTEM
@@ -94,12 +110,20 @@ class MainActivity : ComponentActivity() {
 
                 // Opened from a widget: go straight to the requested screen.
                 val requested = requestedScreen.value
-                LaunchedEffect(requested) {
+                val placeRequest = requestedPlace.value
+                LaunchedEffect(requested, placeRequest) {
                     when (requested) {
                         "map" -> screen = Screen.Map
                         "forecast" -> screen = Screen.Forecast
+                        "alerts" -> screen = Screen.WeatherAlerts
+                    }
+                    // Alert for a saved place: show that place on the home screen too.
+                    if (requested == "alerts" && placeRequest != null) {
+                        app.settings.selectPlace(placeRequest)
+                        forecastViewModel.refresh()
                     }
                     requestedScreen.value = null
+                    requestedPlace.value = null
                 }
 
                 BackHandler(enabled = screen != Screen.Forecast) {
