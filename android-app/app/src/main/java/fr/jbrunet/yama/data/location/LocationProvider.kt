@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import fr.jbrunet.yama.R
 import fr.jbrunet.yama.domain.Place
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
