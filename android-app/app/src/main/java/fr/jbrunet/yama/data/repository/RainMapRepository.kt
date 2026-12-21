@@ -282,7 +282,7 @@ internal fun windFrames(grid: ForecastGrid, points: List<fr.jbrunet.yama.data.re
             grid = grid,
             speed = FloatArray(points.size) { k -> (points[k].minutely15.speed.getOrNull(i) ?: 0.0).toFloat() },
             direction = FloatArray(points.size) { k -> (points[k].minutely15.direction.getOrNull(i) ?: 0.0).toFloat() },
-            gusts = FloatArray(points.size) { k -> (points[k].minutely15.gusts.getOrNull(i) ?: 0.0).toFloat() },
+            gusts = FloatArray(points.size) { k -> (points[k].minutely15.gusts?.getOrNull(i) ?: 0.0).toFloat() },
         )
     }
 }
